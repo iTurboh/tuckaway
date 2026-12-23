@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: test
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -43,6 +47,16 @@ jobs:
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
           grep -A150 "^SCREEN" /tmp/ui.log | cut -c1-200 | head -300
           exit $R
+
+      - name: Screenshots in the log
+        if: always()
+        run: |
+          cd /tmp/shots || exit 0
+          for f in *.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null
+            echo "@@SHOT $f $(base64 -i s.jpg | tr -d '\n')"
+          done
+          rm -f s.jpg
 
       - uses: actions/upload-artifact@v4
         if: always()
