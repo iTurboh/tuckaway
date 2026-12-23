@@ -77,6 +77,10 @@ struct ReviewView: View {
                 Label("Check the return and warranty terms. The wording was unclear, or listed more than one length and the shortest was used.", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundStyle(Color.soon)
             }
+            if draft.warrantyIsShared {
+                Label("The printed warranty was added to every product. Clear it on any it doesn't cover.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundStyle(Color.soon)
+            }
         }
     }
 

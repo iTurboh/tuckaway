@@ -245,9 +245,19 @@ struct ReceiptParser {
             var name = Self.replacing(#"^(?:\d+\s*[xX@]\s+|\d{4,}\s+|\d{1,2}\s+(?=[A-Za-z]))+"#, in: m[1], with: "")
             name = Self.replacing(#"\s+(?:\d{6,}|\d+\s*[@xX].*)$"#, in: name, with: "").trimmingCharacters(in: .whitespaces)
             guard name.filter(\.isLetter).count >= 3 else { continue }
-            found.append(ParsedItem(name: name == name.uppercased() ? name.capitalized : name, price: price))
+            found.append(ParsedItem(name: Self.readable(name), price: price))
         }
         return found
+    }
+
+    /// Receipts shout. This calms the capitals but keeps the usual abbreviations.
+    static func readable(_ name: String) -> String {
+        guard name == name.uppercased() else { return name }
+        var result = name.capitalized
+        for word in ["USB", "HDMI", "TV", "LED", "OLED", "LCD", "SSD", "HDD", "PC", "AC", "DVD", "XL"] {
+            result = result.replacingOccurrences(of: "\\b\(word)\\b", with: word, options: [.regularExpression, .caseInsensitive])
+        }
+        return result
     }
 
     // MARK: Matching

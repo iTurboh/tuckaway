@@ -22,6 +22,8 @@ struct ReceiptDraft: Identifiable {
     var date = Date()
     var dateNeedsCheck = false
     var termsNeedCheck = false
+    /// One printed warranty was applied to several products, though it may cover only one.
+    var warrantyIsShared = false
     var noReturns = false
     var currency = Locale.current.currency?.identifier ?? "USD"
     var total: Decimal?
@@ -55,6 +57,7 @@ struct ReceiptDraft: Identifiable {
                 warrantySource: parsed.warranty == .none ? .none : .receipt
             )
         }
+        warrantyIsShared = found.count > 1 && parsed.warranty != .none
         items = found.isEmpty
             ? [ItemDraft(price: parsed.total, warranty: parsed.warranty, warrantySource: parsed.warranty == .none ? .none : .receipt)]
             : found

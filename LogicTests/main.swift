@@ -26,7 +26,7 @@ check("total", r.total, money("285.65"))
 check("return window", r.returnTerm, .days(30))
 check("warranty", r.warranty, .months(12))
 check("terms are certain", r.termsNeedCheck, false)
-check("items", r.items.map(\.name), ["Wh-900 Headphones", "Usb-C Cable 2M"])
+check("items", r.items.map(\.name), ["Wh-900 Headphones", "USB-C Cable 2M"])
 check("prices", r.items.map(\.price), [money("249.99"), money("14.50")])
 
 // Dates that read two ways

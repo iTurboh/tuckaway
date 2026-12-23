@@ -15,6 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Logic checks
+        run: |
+          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift LogicTests/main.swift -o /tmp/logic
+          /tmp/logic
+
       - name: Build
         run: |
           xcodebuild -version
