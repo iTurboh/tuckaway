@@ -1,0 +1,32 @@
+# Tuckaway
+
+Scan a receipt, and Tuckaway finds the products, purchase date, return deadline and warranty, then reminds you
+before they run out. For iPhone, iOS 26 or later.
+
+- Reads receipts on the phone, with nothing uploaded
+- Uses Apple Intelligence for product names and categories where available
+- Only fills in return and warranty terms that are printed, and shows where each one came from
+- Reminders, search, categories, and a proof of purchase PDF
+
+## Install it from Windows
+
+1. Open the **Actions** tab, open the latest "Build iPhone app" run, and download **Tuckaway** under Artifacts.
+2. Unzip it and install `Tuckaway.ipa` the same way as Daybook.
+
+This build unlocks Pro, because an app installed this way can't reach the App Store to buy it.
+
+## Before the App Store
+
+1. Join the Apple Developer Program.
+2. Check that the name is free, then replace `com.example.tuckaway` in the Xcode project with your own bundle identifier.
+3. In App Store Connect, create these purchases with the prices you want:
+   `tuckaway.pro.monthly` and `tuckaway.pro.yearly` (subscriptions in one group), and `tuckaway.pro.lifetime` (non-consumable).
+4. Put a privacy policy on a public web page and link it in App Store Connect. The app's Privacy screen has wording to start from.
+5. Archive and upload from Xcode, and try the purchases in TestFlight. Do not upload the GitHub build.
+
+The free version holds 10 items. Change `freeItemLimit` in `ProStore.swift` to adjust it.
+
+## Tests
+
+The **Test** workflow checks dates and terms against sample wording, then taps through the app in a simulator,
+including reading a sample receipt picture.

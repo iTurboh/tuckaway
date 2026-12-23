@@ -1,0 +1,52 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Logic checks
+        run: |
+          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift LogicTests/main.swift -o /tmp/logic
+          /tmp/logic
+
+      - name: Build for the simulator
+        if: always()
+        run: |
+          xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd \
+            CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 \
+            || { grep -E "error:|BUILD" /tmp/build.log | sort -u | head -60; exit 1; }
+          grep -E "warning:" /tmp/build.log | sort -u | head -20
+
+      - name: Tap through the app
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k in sorted(d) if 'iOS-26' in k for x in d[k] if x['name'] in ('iPhone 17 Pro','iPhone 16 Pro')]
+          print(c[-1][1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null
+          mkdir -p /tmp/shots
+          TEST_RUNNER_SHOTS=/tmp/shots xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway \
+            -destination "id=$ID" -derivedDataPath /tmp/dd test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+          grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
+          grep -A150 "^SCREEN" /tmp/ui.log | cut -c1-200 | head -300
+          exit $R
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: /tmp/shots
+          if-no-files-found: ignore

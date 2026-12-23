@@ -1,0 +1,73 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @AppStorage(ReminderService.returnLeadKey) private var returnLead = 3
+    @AppStorage(ReminderService.warrantyLeadKey) private var warrantyLead = 30
+    @AppStorage(ReminderService.hourKey) private var hour = 9
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var blocked = false
+    @State private var showPro = false
+    @State private var reader = SmartReader.status
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if blocked {
+                        Text("Notifications are off, so reminders can't reach you.")
+                        Button("Open iPhone Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                    Picker("Before a return window closes", selection: $returnLead) {
+                        ForEach([1, 3, 5, 7], id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
+                    }
+                    Picker("Before a warranty ends", selection: $warrantyLead) {
+                        ForEach([14, 30, 60, 90], id: \.self) { Text("\($0) days").tag($0) }
+                    }
+                    Picker("Time of day", selection: $hour) {
+                        ForEach(6...21, id: \.self) { Text(label(forHour: $0)).tag($0) }
+                    }
+                } header: {
+                    Text("Reminders")
+                } footer: {
+                    Text("You also get one on the last day to return, and a week before a warranty ends.")
+                }
+                Section {
+                    LabeledContent("Apple Intelligence", value: readerLabel)
+                } header: {
+                    Text("Receipt reading")
+                } footer: {
+                    Text(reader == .ready
+                        ? "It helps name products and choose categories. Everything stays on this iPhone."
+                        : "Scanning still works. Product names and categories may need more correcting.")
+                }
+                Section {
+                    Button(ProStore.shared.isPro ? "Tuckaway Pro is active" : "Get Tuckaway Pro") { showPro = true }
+                    NavigationLink("Privacy") { PrivacyView() }
+                }
+            }
+            .navigationTitle("Settings")
+            .sheet(isPresented: $showPro) { ProView() }
+            .onChange(of: [returnLead, warrantyLead, hour]) { ReminderService.sync() }
+            .task(id: scenePhase) {
+                blocked = await ReminderService.isBlocked()
+                reader = SmartReader.status
+            }
+        }
+    }
+
+    private var readerLabel: String {
+        switch reader {
+        case .ready: return "Ready"
+        case .turnedOff: return "Turned off"
+        case .downloading: return "Downloading"
+        case .unsupported: return "Not available"
+        }
+    }
+
+    private func label(forHour hour: Int) -> String {
+        (Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()).formatted(date: .omitted, time: .shortened)
+    }
+}

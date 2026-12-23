@@ -1,0 +1,83 @@
+import Foundation
+import SwiftData
+import UserNotifications
+
+/// Schedules local notifications. iPhone keeps at most 64 per app, so the nearest ones are scheduled
+/// and the rest are added when the app is next opened.
+@MainActor
+enum ReminderService {
+    static let returnLeadKey = "returnLead"
+    static let warrantyLeadKey = "warrantyLead"
+    static let hourKey = "reminderHour"
+    static let defaults: [String: Any] = [returnLeadKey: 3, warrantyLeadKey: 30, hourKey: 9]
+    private static var running: Task<Void, Never>?
+
+    static func askIfNeeded() async {
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+    }
+
+    static func isBlocked() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
+    /// Rebuilds every reminder from what is saved. Calls run one after another so they can't overlap.
+    static func sync() {
+        let previous = running
+        running = Task {
+            await previous?.value
+            await rebuild()
+        }
+    }
+
+    private struct Planned {
+        var id: String
+        var date: Date
+        var title: String
+        var body: String
+    }
+
+    private static func rebuild() async {
+        let center = UNUserNotificationCenter.current()
+        let items = (try? AppData.container.mainContext.fetch(FetchDescriptor<OwnedItem>())) ?? []
+        let planned = items.flatMap(plan).filter { $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
+        center.removeAllPendingNotificationRequests()
+        for entry in planned {
+            let content = UNMutableNotificationContent()
+            content.title = entry.title
+            content.body = entry.body
+            content.sound = .default
+            let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: entry.date)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: entry.id, content: content, trigger: trigger))
+        }
+    }
+
+    private static func plan(for item: OwnedItem) -> [Planned] {
+        let settings = UserDefaults.standard
+        var planned: [Planned] = []
+        func add(_ kind: String, _ deadline: Date, daysBefore: Int, title: String, body: String) {
+            let calendar = Calendar.current
+            guard let day = calendar.date(byAdding: .day, value: -daysBefore, to: deadline),
+                  let date = calendar.date(bySettingHour: settings.integer(forKey: hourKey), minute: 0, second: 0, of: day) else { return }
+            planned.append(Planned(id: "\(item.id)-\(kind)-\(daysBefore)", date: date, title: title, body: body))
+        }
+        let place = item.store.isEmpty ? "" : " to \(item.store)"
+        if let deadline = item.returnBy {
+            let lead = settings.integer(forKey: returnLeadKey)
+            let when = deadline.formatted(date: .abbreviated, time: .omitted)
+            add("return", deadline, daysBefore: 0, title: "Last day to return", body: "\(item.name)\(place)")
+            if lead > 0 { add("return", deadline, daysBefore: lead, title: "Return window closing", body: "Return \(item.name)\(place) by \(when)") }
+        }
+        if let deadline = item.warrantyEnds {
+            let when = deadline.formatted(date: .abbreviated, time: .omitted)
+            let lead = settings.integer(forKey: warrantyLeadKey)
+            for days in Set([lead, 7]) {
+                add("warranty", deadline, daysBefore: days, title: "Warranty ending", body: "\(item.name) is covered until \(when). Any faults to report?")
+            }
+        }
+        return planned
+    }
+}

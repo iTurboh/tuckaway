@@ -1,0 +1,36 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild -project Tuckaway.xcodeproj -target Tuckaway \
+            -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=SIDELOAD build
+
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/Tuckaway.app Payload/
+          zip -qry Tuckaway.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tuckaway
+          path: Tuckaway.ipa
+          if-no-files-found: error

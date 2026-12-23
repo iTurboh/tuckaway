@@ -1,0 +1,110 @@
+import Foundation
+
+var failures = 0
+func check<T: Equatable>(_ name: String, _ got: T, _ want: T) {
+    if got == want { print("ok   \(name)") } else { failures += 1; print("FAIL \(name)\n     got  \(got)\n     want \(want)") }
+}
+
+var calendar = Calendar(identifier: .gregorian)
+calendar.timeZone = TimeZone.current
+func day(_ y: Int, _ m: Int, _ d: Int) -> Date { calendar.date(from: DateComponents(year: y, month: m, day: d))! }
+func money(_ text: String) -> Decimal { Decimal(string: text)! }
+let us = ReceiptParser(today: day(2026, 12, 22), calendar: calendar, monthFirst: true)
+let uk = ReceiptParser(today: day(2026, 12, 22), calendar: calendar, monthFirst: false)
+
+let electronics = [
+    "NORTHSIDE ELECTRONICS", "1200 Market St", "Tel 555-0134", "Date: 12/18/2026 3:42 PM",
+    "8841203 WH-900 HEADPHONES  $249.99 T", "1 USB-C CABLE 2M  14.50", "SUBTOTAL  264.49", "SALES TAX  21.16",
+    "TOTAL  $285.65", "VISA ****4417  285.65", "Returns accepted within 30 days", "with receipt.",
+    "Headphones include a 1 year manufacturer warranty.",
+]
+var r = us.parse(electronics)
+check("store", r.store, "Northside Electronics")
+check("date", r.date, day(2026, 12, 18))
+check("date is certain", r.dateNeedsCheck, false)
+check("total", r.total, money("285.65"))
+check("return window", r.returnTerm, .days(30))
+check("warranty", r.warranty, .months(12))
+check("terms are certain", r.termsNeedCheck, false)
+check("items", r.items.map(\.name), ["Wh-900 Headphones", "Usb-C Cable 2M"])
+check("prices", r.items.map(\.price), [money("249.99"), money("14.50")])
+
+// Dates that read two ways
+check("US order", us.parse(["Date 03/04/2026"]).date, day(2026, 3, 4))
+check("UK order", uk.parse(["Date 03/04/2026"]).date, day(2026, 4, 3))
+check("two-way date is flagged", us.parse(["Date 03/04/2026"]).dateNeedsCheck, true)
+check("one-way date is not", uk.parse(["Date 25/04/2026"]).dateNeedsCheck, false)
+check("future reading is rejected", uk.parse(["Date 01/12/2026", "x"]).date, day(2026, 12, 1))
+check("future flips to the other order", us.parse(["Date 12/30/2026"]).date, nil)
+check("11/12 stays US", us.parse(["11/12/2026 10:31"]).date, day(2026, 11, 12))
+check("swap when only one is past", ReceiptParser(today: day(2026, 6, 1), calendar: calendar, monthFirst: true).parse(["12/05/2026"]).date, day(2026, 5, 12))
+check("named month", us.parse(["Purchased Dec 3, 2026"]).date, day(2026, 12, 3))
+check("day then month", us.parse(["3 December 2026"]).date, day(2026, 12, 3))
+check("ISO", us.parse(["2026-11-30 09:14"]).date, day(2026, 11, 30))
+check("short year", us.parse(["11/28/26 18:20"]).date, day(2026, 11, 28))
+check("impossible date", us.parse(["02/30/2026"]).date, nil)
+check("phone number is no date", us.parse(["Tel 555-01-3426"]).date, nil)
+check("no date is flagged", us.parse(["HELLO SHOP"]).dateNeedsCheck, true)
+
+// Return wording
+check("return by date", us.parse(["Date 12/01/2026", "Return by 01/31/2027"]).returnTerm, .date(day(2027, 1, 31)))
+check("return date is not the purchase", us.parse(["Return by 12/15/2026", "12/01/2026"]).date, day(2026, 12, 1))
+check("extended returns", us.parse(["Returns valid until January 15, 2027"]).returnTerm, .date(day(2027, 1, 15)))
+check("N-day returns", us.parse(["90-day return policy"]).returnTerm, .days(90))
+check("word number", us.parse(["Exchanges within thirty (30) days"]).returnTerm, .days(30))
+r = us.parse(["Date 12/01/2026", "Returns within 90 days.", "Electronics: returns within 15 days."])
+check("shortest return wins", r.returnTerm, .days(15))
+check("several lengths are flagged", r.termsNeedCheck, true)
+check("final sale", us.parse(["ALL SALES FINAL"]).noReturns, true)
+check("no wording, no guess", us.parse(["Date 12/01/2026", "MUG  9.00"]).returnTerm, .none)
+
+// Warranty wording
+r = us.parse(["30 day returns. 2 year warranty."])
+check("both on one line: return", r.returnTerm, .days(30))
+check("both on one line: warranty", r.warranty, .months(24))
+check("warranty first", us.parse(["Warranty: 36 months"]).warranty, .months(36))
+check("day warranty", us.parse(["90 day limited warranty"]).warranty, .days(90))
+check("5-yr guarantee", us.parse(["5-yr guarantee on motor"]).warranty, .months(60))
+check("no warranty wording", us.parse(["1 YEAR MAGAZINE SUB  20.00"]).warranty, .none)
+
+// Money
+check("thousands", ReceiptParser.amounts(in: "TOTAL 1,234.56"), [money("1234.56")])
+check("European", ReceiptParser.amounts(in: "1.234,56"), [money("1234.56")])
+check("total skips subtotal and savings", us.parse(["SUBTOTAL 10.00", "TOTAL SAVINGS 3.00", "TOTAL 10.80"]).total, money("10.80"))
+check("pounds", uk.parse(["TOTAL £12.00"]).currency, "GBP")
+
+// Deadlines
+check("30 days", CoverTerm.days(30).deadline(from: day(2026, 12, 18), calendar: calendar), day(2027, 1, 17))
+check("month end", CoverTerm.months(1).deadline(from: day(2027, 1, 31), calendar: calendar), day(2027, 2, 28))
+check("leap day", CoverTerm.months(12).deadline(from: day(2028, 2, 29), calendar: calendar), day(2029, 2, 28))
+check("late-night purchase", CoverTerm.days(1).deadline(from: day(2026, 3, 7).addingTimeInterval(86000), calendar: calendar), day(2026, 3, 8))
+check("days left", DeadlineMath.daysLeft(until: day(2027, 1, 17), today: day(2026, 12, 22), calendar: calendar), 26)
+check("across the clock change", DeadlineMath.daysLeft(until: day(2026, 3, 9), today: day(2026, 3, 7), calendar: calendar), 2)
+for term in [CoverTerm.none, .days(30), .months(24), .date(day(2027, 1, 31))] {
+    check("stored \(term.label)", CoverTerm(stored: term.stored), term)
+}
+
+// The model can't invent facts
+let bare = ["CORNER SHOP", "12/01/2026", "KETTLE  40.00", "TOTAL 40.00"]
+var smart = SmartSuggestion(store: "Corner Shop", purchaseDate: "2026-11-05", returnDays: 30, warrantyMonths: 12,
+                            items: [ParsedItem(name: "Electric kettle", price: money("45.00"), modelNumber: "K-100", category: .kitchen)])
+r = ReceiptMerge.merge(us.parse(bare), with: smart, lines: bare, parser: us)
+check("invented return ignored", r.returnTerm, .none)
+check("invented warranty ignored", r.warranty, .none)
+check("invented date ignored", r.date, day(2026, 12, 1))
+check("invented price ignored", r.items.first?.price, nil)
+check("invented model number ignored", r.items.first?.modelNumber, "")
+check("better name kept", r.items.first?.name, "Electric kettle")
+let odd = ["SHOP", "12/01/2026", "Changed your mind? Bring it back for refund, you have 21 whole days"]
+smart = SmartSuggestion(returnDays: 21)
+r = ReceiptMerge.merge(us.parse(odd), with: smart, lines: odd, parser: us)
+check("printed length kept", r.returnTerm, .days(21))
+
+// Rows
+check("name and price rejoin", RowBuilder.rows(from: [
+    TextPiece(text: "9.00", x: 0.8, midY: 0.301, height: 0.02), TextPiece(text: "MUG", x: 0.1, midY: 0.300, height: 0.02),
+    TextPiece(text: "TOTAL", x: 0.1, midY: 0.33, height: 0.02), TextPiece(text: "9.00", x: 0.8, midY: 0.331, height: 0.02),
+]), ["MUG  9.00", "TOTAL  9.00"])
+
+print(failures == 0 ? "All logic checks passed" : "\(failures) failed")
+exit(failures == 0 ? 0 : 1)
