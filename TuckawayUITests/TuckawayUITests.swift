@@ -57,6 +57,12 @@ final class TuckawayUITests: XCTestCase {
         app.tabBars.buttons["Deadlines"].tap()
         XCTAssertTrue(app.staticTexts["Next 30 days"].waitForExistence(timeout: 5))
         snap("07-deadlines")
+        app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Return window closes'")).firstMatch.tap()
+        let delete = app.buttons["Delete item"]
+        for _ in 0..<4 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Deadlines"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Settings"].tap()
         snap("08-settings")
     }

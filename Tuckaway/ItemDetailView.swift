@@ -19,6 +19,15 @@ struct ItemDetailView: View {
     }
 
     var body: some View {
+        // The page is still sliding away when its item is deleted, and a deleted item can't be read.
+        if item.isDeleted || item.modelContext == nil {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         List {
             Section {
                 HStack(spacing: 14) {
