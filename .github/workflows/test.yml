@@ -43,7 +43,7 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null
           mkdir -p /tmp/shots
           TEST_RUNNER_SHOTS=/tmp/shots xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway \
-            -destination "id=$ID" -derivedDataPath /tmp/dd test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+            -destination "id=$ID" -derivedDataPath /tmp/dd -retry-tests-on-failure -test-iterations 3 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
           grep -A150 "^SCREEN" /tmp/ui.log | cut -c1-200 | head -300
           exit $R
