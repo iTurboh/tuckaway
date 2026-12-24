@@ -39,27 +39,27 @@ struct BackupSection: View {
                     if working { ProgressView() }
                 }
             }
+            .sheet(item: $file) { file in
+                BackupShareSheet(url: file.url) { done in
+                    if done { last = Date().timeIntervalSinceReferenceDate }
+                }
+            }
             Button("Restore a backup", systemImage: "arrow.counterclockwise") { choosing = true }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { result in
+                if case .success(let url) = result { restore(url) }
+            }
             LabeledContent("Last backup", value: last == 0 ? "Never" : Date(timeIntervalSinceReferenceDate: last).formatted(date: .abbreviated, time: .shortened))
+            .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(message ?? "")
+            }
         } header: {
             Text("Backup")
         } footer: {
             Text("Makes one file with everything you've saved. Keep it somewhere other than this iPhone, such as iCloud Drive. It isn't locked with a password, so store it somewhere private. Restoring adds what's missing and never deletes anything.")
         }
         .disabled(working)
-        .sheet(item: $file) { file in
-            BackupShareSheet(url: file.url) { done in
-                if done { last = Date().timeIntervalSinceReferenceDate }
-            }
-        }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { result in
-            if case .success(let url) = result { restore(url) }
-        }
-        .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
     }
 
     private func save() {

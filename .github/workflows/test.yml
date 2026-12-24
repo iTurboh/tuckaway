@@ -58,7 +58,7 @@ jobs:
             grep -q "failed to initialize for UI testing" /tmp/ui.log || break
           done
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
-          grep -A150 "^SCREEN" /tmp/ui.log | cut -c1-200 | head -300
+          grep -A1200 "^SCREEN" /tmp/ui.log | grep -E "label:|value:|SCREEN" | sed -E "s/^ +//" | cut -c1-160 | sort -u | head -200
           [ $R = 0 ] || grep -vE '^    t =|^SCREEN|^ +(Other|→)' /tmp/ui.log | tail -25 | cut -c1-400
           exit $R
 

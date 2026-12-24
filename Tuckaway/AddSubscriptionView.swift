@@ -139,7 +139,7 @@ struct AddSubscriptionView: View {
         }
         .navigationTitle("Add subscriptions")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(reading) } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         .overlay {
             if reading {
                 ProgressView("Looking for subscriptions")

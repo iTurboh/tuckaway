@@ -24,7 +24,7 @@ enum ReceiptReader {
         guard !lines.isEmpty else { throw Problem.noText }
         let parsed = ReceiptParser().parse(lines)
         var result = parsed
-        if let suggestion = await SmartReader.suggest(from: lines) {
+        if let suggestion = await SmartReader.within(20, { await SmartReader.suggest(from: lines) }) {
             result = ReceiptMerge.merge(parsed, with: suggestion, lines: lines)
         }
         return ReceiptDraft(parsed: result, text: lines.joined(separator: "\n"), pages: pages)
@@ -36,7 +36,7 @@ enum ReceiptReader {
         for image in images { lines += try await recognize(brightened(prepared(image))) }
         guard !lines.isEmpty else { throw Problem.noText }
         let found = SubscriptionParser().parse(lines)
-        return found.isEmpty ? await SmartReader.subscriptions(in: lines) : found
+        return found.isEmpty ? await SmartReader.within(20, { await SmartReader.subscriptions(in: lines) }) ?? [] : found
     }
 
     /// Draws each page of a PDF, so its columns line up the way they do on paper.
@@ -164,6 +164,20 @@ enum SmartReader {
         }
     }
 
+    /// The model can stall. After the limit the scan goes on without it, even if it never answers.
+    static func within<Value>(_ seconds: Double, _ work: @escaping () async -> Value?) async -> Value? {
+        await withCheckedContinuation { continuation in
+            let answer = FirstAnswer(continuation)
+            let task = Task { answer.give(await work()) }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                guard answer.give(nil) else { return }
+                task.cancel()
+                UserDefaults.standard.set("Failed: took too long", forKey: lastScanKey)
+            }
+        }
+    }
+
     /// Used only when the fixed rules find nothing. A name or price that isn't printed is dropped.
     static func subscriptions(in lines: [String]) async -> [ParsedSubscription] {
         guard status == .ready else { return [] }
@@ -214,5 +228,23 @@ enum SmartReader {
             UserDefaults.standard.set("Failed: \(error.localizedDescription)", forKey: lastScanKey)
             return nil
         }
+    }
+}
+
+/// Passes on the first answer and ignores any later one.
+private final class FirstAnswer<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value?, Never>?
+
+    init(_ continuation: CheckedContinuation<Value?, Never>) { self.continuation = continuation }
+
+    @discardableResult
+    func give(_ value: Value?) -> Bool {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(returning: value)
+        return waiting != nil
     }
 }

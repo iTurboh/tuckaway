@@ -61,7 +61,7 @@ struct AddReceiptView: View {
         .navigationTitle("Add receipt")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(reading) }
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         }
         .overlay {
             if reading {

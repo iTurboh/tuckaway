@@ -81,7 +81,11 @@ struct EquipmentSection: View {
 
     var body: some View {
         Section {
+            // Attached to single rows: on a whole section, these would be repeated for every row.
             Toggle("On equipment list", isOn: $item.isEquipment)
+                .onChange(of: item.isEquipment) { saved() }
+                .onChange(of: item.serviceMonths) { saved() }
+                .onChange(of: item.retiredOn) { saved() }
             if item.isEquipment {
                 TextField("Kept at or used by", text: $item.keptAt)
                 Picker("Service", selection: $item.serviceMonths) {
@@ -92,6 +96,7 @@ struct EquipmentSection: View {
                 }
                 if let date = item.nextService { LabeledContent("Next service", value: date.formatted(date: .long, time: .omitted)) }
                 Button("Log a service", systemImage: "checkmark.circle") { logging = true }
+                    .sheet(isPresented: $logging) { ServiceLogger(save: log) }
                 ForEach(item.services.sorted { $0.date > $1.date }) { record in
                     LabeledContent(record.date.formatted(date: .abbreviated, time: .omitted), value: record.note.isEmpty ? "Serviced" : record.note)
                 }
@@ -104,18 +109,14 @@ struct EquipmentSection: View {
                 }
             }
         }
-        .onChange(of: item.serviceMonths) { saved() }
-        .onChange(of: item.isEquipment) { saved() }
-        .onChange(of: item.retiredOn) { saved() }
-        .sheet(isPresented: $logging) {
-            ServiceLogger { date, note in
-                let record = ServiceRecord(date: date, note: note)
-                context.insert(record)
-                record.item = item
-                item.lastService = max(item.lastService ?? .distantPast, date)
-                saved()
-            }
-        }
+    }
+
+    private func log(_ date: Date, _ note: String) {
+        let record = ServiceRecord(date: date, note: note)
+        context.insert(record)
+        record.item = item
+        item.lastService = max(item.lastService ?? .distantPast, date)
+        saved()
     }
 
     private func saved() {

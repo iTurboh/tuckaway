@@ -179,7 +179,8 @@ final class TuckawayUITests: XCTestCase {
         interval.tap()
         app.buttons["Every 6 months"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Next service'")).firstMatch.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !log.isHittable { app.swipeUp() }
+        // A row under the tab bar still counts as tappable, so scroll it clear.
+        for _ in 0..<3 where log.frame.maxY > app.tabBars.firstMatch.frame.minY - 20 { app.swipeUp() }
         log.tap()
         let done = app.textFields["What was done"].exists ? app.textFields["What was done"] : app.textViews["What was done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
