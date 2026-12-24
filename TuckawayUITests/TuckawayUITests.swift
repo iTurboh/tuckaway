@@ -43,6 +43,7 @@ final class TuckawayUITests: XCTestCase {
         snap("03-review")
         XCTAssertEqual(app.textFields["Store"].value as? String, "Northside Electronics")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Read from the receipt'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Electronics'")).firstMatch.exists)
         app.swipeUp()
         snap("04-review-items")
         app.buttons["Save"].tap()

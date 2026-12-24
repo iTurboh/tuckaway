@@ -45,6 +45,26 @@ enum ItemCategory: String, CaseIterable, Identifiable {
     }
 }
 
+extension ItemCategory {
+    /// Checked in order, so "washing machine" is an appliance and "drill press" is a tool.
+    private static let words: [(ItemCategory, String)] = [
+        (.appliances, "washer|dryer|washing machine|dishwasher|refrigerator|fridge|freezer|oven|microwave|vacuum|air conditioner|dehumidifier|heater"),
+        (.kitchen, "kettle|toaster|blender|mixer|coffee ?maker|espresso|air fryer|cookware|skillet|pan|pot|knife|knives|mug|plate"),
+        (.electronics, "headphone|earbud|speaker|laptop|tablet|phone|iphone|ipad|tv|television|monitor|camera|charger|cable|usb|hdmi|ssd|router|printer|keyboard|mouse|smartwatch"),
+        (.furniture, "sofa|couch|chair|table|desk|mattress|dresser|bookcase|shelf|shelves|wardrobe|bed"),
+        (.tools, "drill|saw|hammer|wrench|screwdriver|sander|ladder|mower|trimmer|toolbox|socket set"),
+        (.clothing, "shirt|t-shirt|jeans|pants|jacket|coat|dress|sock|shoe|sneaker|boot|hoodie|sweater|hat"),
+        (.sports, "bike|bicycle|treadmill|dumbbell|yoga|tent|racket|helmet|kayak|ski|football|basketball"),
+        (.toys, "lego|puzzle|doll|toy|board game|video game|console"),
+        (.vehicle, "tire|tyre|car battery|motor oil|wiper|brake|dash ?cam"),
+    ]
+
+    /// A category from plain words in the name, for when the on-device model isn't used.
+    static func guess(from name: String) -> ItemCategory {
+        words.first { ReceiptParser.has("\\b(\($0.1))(s|es)?\\b", name) }?.0 ?? .other
+    }
+}
+
 /// Finds dates, terms and items using fixed rules. It works on every iPhone, with or without Apple Intelligence.
 struct ReceiptParser {
     var today = Date()
@@ -245,7 +265,7 @@ struct ReceiptParser {
             var name = Self.replacing(#"^(?:\d+\s*[xX@]\s+|\d{4,}\s+|\d{1,2}\s+(?=[A-Za-z]))+"#, in: m[1], with: "")
             name = Self.replacing(#"\s+(?:\d{6,}|\d+\s*[@xX].*)$"#, in: name, with: "").trimmingCharacters(in: .whitespaces)
             guard name.filter(\.isLetter).count >= 3 else { continue }
-            found.append(ParsedItem(name: Self.readable(name), price: price))
+            found.append(ParsedItem(name: Self.readable(name), price: price, category: ItemCategory.guess(from: name)))
         }
         return found
     }

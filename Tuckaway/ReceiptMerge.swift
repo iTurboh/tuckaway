@@ -43,6 +43,7 @@ enum ReceiptMerge {
                 var item = item
                 if let price = item.price, !printed.contains(price) { item.price = nil }
                 if !item.modelNumber.isEmpty, !text.localizedCaseInsensitiveContains(item.modelNumber) { item.modelNumber = "" }
+                if item.category == .other { item.category = .guess(from: item.name) }
                 return item
             }
         }

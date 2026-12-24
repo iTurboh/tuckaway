@@ -94,6 +94,9 @@ enum SmartReader {
         case ready, turnedOff, downloading, unsupported
     }
 
+    /// Whether the model helped with the latest scan, shown in Settings.
+    static let lastScanKey = "readerLastScan"
+
     static var status: Status {
         switch SystemLanguageModel.default.availability {
         case .available: return .ready
@@ -104,7 +107,10 @@ enum SmartReader {
     }
 
     static func suggest(from lines: [String]) async -> SmartSuggestion? {
-        guard status == .ready else { return nil }
+        guard status == .ready else {
+            UserDefaults.standard.set("Not used", forKey: lastScanKey)
+            return nil
+        }
         let text = lines.joined(separator: "\n")
         // The model has a small memory. The useful parts are the top and the policy text at the bottom.
         let shortened = text.count <= 5000 ? text : text.prefix(3500) + "\n...\n" + text.suffix(1500)
@@ -118,6 +124,7 @@ enum SmartReader {
                 generating: SmartReceipt.self,
                 options: GenerationOptions(temperature: 0)
             ).content
+            UserDefaults.standard.set("Used", forKey: lastScanKey)
             return SmartSuggestion(
                 store: answer.store, purchaseDate: answer.purchaseDate,
                 returnDays: answer.returnDays, warrantyMonths: answer.warrantyMonths,
@@ -130,6 +137,7 @@ enum SmartReader {
                 }
             )
         } catch {
+            UserDefaults.standard.set("Failed: \(error.localizedDescription)", forKey: lastScanKey)
             return nil
         }
     }

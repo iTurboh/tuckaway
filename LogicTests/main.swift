@@ -100,6 +100,12 @@ smart = SmartSuggestion(returnDays: 21)
 r = ReceiptMerge.merge(us.parse(odd), with: smart, lines: odd, parser: us)
 check("printed length kept", r.returnTerm, .days(21))
 
+// Categories without the model
+for (name, want) in [("Wireless Headphones", ItemCategory.electronics), ("USB Cable", .electronics), ("Washing Machine", .appliances),
+                     ("Office Chairs", .furniture), ("Cordless Drill", .tools), ("Pancake Mix", .other), ("Gift Card", .other)] {
+    check("category of \(name)", ItemCategory.guess(from: name), want)
+}
+
 // Rows
 check("name and price rejoin", RowBuilder.rows(from: [
     TextPiece(text: "9.00", x: 0.8, midY: 0.301, height: 0.02), TextPiece(text: "MUG", x: 0.1, midY: 0.300, height: 0.02),

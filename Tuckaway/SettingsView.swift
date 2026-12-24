@@ -4,6 +4,7 @@ struct SettingsView: View {
     @AppStorage(ReminderService.returnLeadKey) private var returnLead = 3
     @AppStorage(ReminderService.warrantyLeadKey) private var warrantyLead = 30
     @AppStorage(ReminderService.hourKey) private var hour = 9
+    @AppStorage(SmartReader.lastScanKey) private var lastScan = ""
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var blocked = false
@@ -36,6 +37,7 @@ struct SettingsView: View {
                 }
                 Section {
                     LabeledContent("Apple Intelligence", value: readerLabel)
+                    if !lastScan.isEmpty { LabeledContent("On the last scan", value: lastScan) }
                 } header: {
                     Text("Receipt reading")
                 } footer: {
