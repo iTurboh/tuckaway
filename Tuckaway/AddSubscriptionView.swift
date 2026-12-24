@@ -246,7 +246,7 @@ struct AddSubscriptionView: View {
             draft.apply(to: entry)
             context.insert(entry)
         }
-        try? context.save()
+        context.saveOrReport()
         Task {
             await ReminderService.askIfNeeded()
             ReminderService.sync()

@@ -10,6 +10,7 @@ before they run out. For iPhone, iOS 26 or later.
 - Tracks subscriptions and free trials from screenshots, statement PDFs or by hand, with no sign-in
 - Business side for freelancers: expenses by category, jobs and clients, equipment with service reminders, and a zip
   of spreadsheets and receipt photos for an accountant. Turn it on in Settings.
+- Backup to one file and restore from it
 
 ## Install it from Windows
 

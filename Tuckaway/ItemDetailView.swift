@@ -92,7 +92,7 @@ struct ItemDetailView: View {
                 Button("Share proof of purchase", systemImage: "square.and.arrow.up", action: share)
                 Button(item.isReturned ? "Mark as kept" : "Mark as returned", systemImage: "arrow.uturn.backward") {
                     item.isReturned.toggle()
-                    try? context.save()
+                    context.saveOrReport()
                     ReminderService.sync()
                 }
                 Button("Delete item", systemImage: "trash", role: .destructive) { confirmDelete = true }
@@ -166,7 +166,7 @@ struct ItemDetailView: View {
     private func delete() {
         dismiss()
         if let receipt = item.receipt, receipt.items.count <= 1, !receipt.isBusiness { context.delete(receipt) } else { context.delete(item) }
-        try? context.save()
+        context.saveOrReport()
         ReminderService.sync()
     }
 }

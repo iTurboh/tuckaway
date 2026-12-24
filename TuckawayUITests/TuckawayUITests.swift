@@ -173,7 +173,20 @@ final class TuckawayUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         for _ in 0..<3 where !list.isHittable { app.swipeUp() }
         list.switches.firstMatch.exists ? list.switches.firstMatch.tap() : list.tap()
-        XCTAssertTrue(app.buttons["Log a service"].waitForExistence(timeout: 5))
+        let log = app.buttons["Log a service"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        let interval = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Service'")).firstMatch
+        interval.tap()
+        app.buttons["Every 6 months"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Next service'")).firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !log.isHittable { app.swipeUp() }
+        log.tap()
+        let done = app.textFields["What was done"].exists ? app.textFields["What was done"] : app.textViews["What was done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        done.typeText("New pads")
+        app.navigationBars["Log a service"].buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New pads' OR value CONTAINS 'New pads'")).firstMatch.waitForExistence(timeout: 5))
         snap("41-equipment-item")
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(app.staticTexts["Coming up"].waitForExistence(timeout: 5))
@@ -184,6 +197,17 @@ final class TuckawayUITests: XCTestCase {
         equipment.tap()
         XCTAssertTrue(app.staticTexts["In use"].waitForExistence(timeout: 5))
         snap("43-equipment")
+    }
+
+    func testBackup() {
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        let backUp = app.buttons["Back up now"]
+        XCTAssertTrue(app.staticTexts["Reminders"].waitForExistence(timeout: 5))
+        for _ in 0..<4 where !(backUp.exists && backUp.isHittable) { app.swipeUp() }
+        snap("50-backup")
+        backUp.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20))
     }
 
     /// The free version offers Pro instead of exporting.

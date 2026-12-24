@@ -122,7 +122,7 @@ struct ExpenseEditor: View {
                         receipt.store = store.trimmingCharacters(in: .whitespaces)
                         receipt.purchaseDate = Calendar.current.startOfDay(for: date)
                         expense.apply(to: receipt)
-                        try? context.save()
+                        context.saveOrReport()
                         ReminderService.sync()
                         dismiss()
                     }
@@ -209,7 +209,7 @@ struct ExpenseDetailView: View {
             Button("Delete", role: .destructive) {
                 dismiss()
                 context.delete(receipt)
-                try? context.save()
+                context.saveOrReport()
                 ReminderService.sync()
             }
         } message: {

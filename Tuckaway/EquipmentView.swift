@@ -23,7 +23,7 @@ struct EquipmentView: View {
                             Spacer()
                             Button("Add") {
                                 item.isEquipment = true
-                                try? context.save()
+                                context.saveOrReport()
                             }
                             .buttonStyle(.bordered)
                             .accessibilityLabel("Add \(item.name) to equipment")
@@ -119,7 +119,7 @@ struct EquipmentSection: View {
     }
 
     private func saved() {
-        try? context.save()
+        context.saveOrReport()
         ReminderService.sync()
     }
 }

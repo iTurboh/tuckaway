@@ -28,6 +28,11 @@ struct TuckawayApp: App {
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }
             .tint(.brand)
+            .alert("That couldn't be saved", isPresented: Binding(get: { SaveProblem.shared.isShowing }, set: { SaveProblem.shared.isShowing = $0 })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Your iPhone may be out of space. Free some up, then make the change again.")
+            }
         }
         .modelContainer(AppData.container)
         .onChange(of: scenePhase) { _, phase in

@@ -46,8 +46,26 @@ enum ReceiptMerge {
                 if item.category == .other { item.category = .guess(from: item.name) }
                 return item
             }
+            result.items += missed(parsed.items, by: result.items)
         }
         return result
+    }
+
+    /// The model sometimes leaves a product out. A printed line it didn't account for is kept for the person to judge.
+    private static func missed(_ printed: [ParsedItem], by named: [ParsedItem]) -> [ParsedItem] {
+        var prices = named.compactMap(\.price)
+        var unpriced = named.filter { $0.price == nil }.count
+        return printed.filter { item in
+            if let price = item.price, let index = prices.firstIndex(of: price) {
+                prices.remove(at: index)
+                return false
+            }
+            if unpriced > 0 {
+                unpriced -= 1
+                return false
+            }
+            return true
+        }
     }
 
     private static func prints(_ number: Int, in text: String) -> Bool {

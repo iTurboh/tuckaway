@@ -2,10 +2,6 @@ name: Test
 
 on:
   workflow_dispatch:
-    inputs:
-      only:
-        description: One test to run, such as testSubscriptions. Leave empty for all.
-        default: ''
 
 concurrency:
   group: test
@@ -15,29 +11,28 @@ permissions:
   contents: read
 
 jobs:
+  # The dates, storage, export and backup checks run in the build workflow on every push.
+  # Tests are split over machines, so a failure is known sooner and only its group is run again.
   test:
     runs-on: macos-26-intel
-    timeout-minutes: 70
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: receipts
+            tests: testScanToDeadline testExport testExportNeedsPro
+          - group: subscriptions
+            tests: testSubscriptions testDarkPhoto
+          - group: business
+            tests: testBusiness testBackup
+          - group: equipment
+            tests: testEquipment
     steps:
       - uses: actions/checkout@v4
 
-      - name: Logic checks
-        run: |
-          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift Tuckaway/Expenses.swift LogicTests/main.swift -o /tmp/logic
-          /tmp/logic
-
-      - name: Saved data survives the update, and the export is right
-        run: |
-          SHARED="Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift Tuckaway/Expenses.swift"
-          xcrun -sdk macosx swiftc UpgradeTest/Old/*.swift $SHARED -o /tmp/old
-          xcrun -sdk macosx swiftc UpgradeTest/main.swift Tuckaway/Models.swift Tuckaway/ExpenseExport.swift $SHARED -o /tmp/new
-          mkdir /tmp/upgrade
-          /tmp/old /tmp/upgrade/store.sqlite
-          /tmp/new /tmp/upgrade/store.sqlite
-
       - name: Build for the simulator
         timeout-minutes: 10
-        if: always()
         run: |
           xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd \
@@ -47,7 +42,7 @@ jobs:
 
       - name: Tap through the app
         env:
-          ONLY: ${{ inputs.only }}
+          TESTS: ${{ matrix.tests }}
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
@@ -56,9 +51,10 @@ jobs:
           print(c[-1][1]['udid'])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null; sleep 45
           mkdir -p /tmp/shots
+          PICK=$(for T in $TESTS; do echo -n "-only-testing:TuckawayUITests/TuckawayUITests/$T "; done)
           for TRY in 1 2; do
             TEST_RUNNER_SHOTS=/tmp/shots xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway \
-              -destination "id=$ID" -derivedDataPath /tmp/dd ${ONLY:+-only-testing:TuckawayUITests/TuckawayUITests/$ONLY} -retry-tests-on-failure -test-iterations 3 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+              -destination "id=$ID" -derivedDataPath /tmp/dd $PICK -retry-tests-on-failure -test-iterations 2 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
             grep -q "failed to initialize for UI testing" /tmp/ui.log || break
           done
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
@@ -79,6 +75,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Screenshots
+          name: Screenshots ${{ matrix.group }}
           path: /tmp/shots
           if-no-files-found: ignore

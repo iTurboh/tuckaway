@@ -82,7 +82,7 @@ struct JobEditor: View {
                         entry.name = name.trimmingCharacters(in: .whitespaces)
                         entry.client = client.trimmingCharacters(in: .whitespaces)
                         entry.notes = notes
-                        try? context.save()
+                        context.saveOrReport()
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -129,7 +129,7 @@ struct JobDetailView: View {
                 if !expenses.isEmpty { NavigationLink { ExportView(job: job) } label: { Label("Export this job", systemImage: "square.and.arrow.up") } }
                 Button(job.isClosed ? "Reopen job" : "Close job", systemImage: job.isClosed ? "arrow.uturn.backward" : "checkmark.circle") {
                     job.isClosed.toggle()
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 Button("Delete job", systemImage: "trash", role: .destructive) { confirmDelete = true }.foregroundStyle(Color.urgent)
             }
@@ -143,7 +143,7 @@ struct JobDetailView: View {
                 dismiss()
                 for receipt in job.receipts { receipt.isBillable = false }
                 context.delete(job)
-                try? context.save()
+                context.saveOrReport()
             }
         } message: {
             Text("Its receipts are kept as business expenses, without a job.")

@@ -134,7 +134,7 @@ struct ReviewView: View {
             guard ProStore.shared.canAdd(draft.included.count, to: existing) else { showPro = true; return }
             draft.insert(into: context)
         }
-        try? context.save()
+        context.saveOrReport()
         Task {
             await ReminderService.askIfNeeded()
             ReminderService.sync()

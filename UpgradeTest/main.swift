@@ -79,6 +79,43 @@ check("total", summary.contains("Total,USD,150,3"))
 check("equipment", (files["Equipment.csv"] ?? "").contains("Drill"))
 let one = try ExpenseExport.make(context: context, from: day(2026, 1, 1), through: day(2026, 12, 31), job: job, photos: false)
 check("job export made", FileManager.default.fileExists(atPath: one.path))
+
+// Back up, restore into an empty library, and compare.
+let service = ServiceRecord(date: day(2026, 6, 1), note: "New brushes")
+context.insert(service)
+service.item = drill
+try context.save()
+func library() throws -> ModelContext {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
+    return ModelContext(try ModelContainer(for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self,
+                                           configurations: ModelConfiguration(url: file, cloudKitDatabase: .none)))
+}
+let backup = try Backup.make(context: context)
+let fresh = try library()
+let restored = try Backup.restore(from: backup, into: fresh)
+check("backup counts", restored == Backup.Result(receipts: 6, subscriptions: 1, jobs: 1, skipped: 0))
+let copies = try fresh.fetch(FetchDescriptor<Receipt>())
+let copy = copies.first { $0.store == "Ace, Hardware" }
+check("restored amounts and job", copy?.total == Decimal(string: "120.50") && copy?.job?.client == "Ms Lane" && copy?.isBillable == true)
+check("restored photo", copy?.pages.first?.image == Data([1, 2, 3]))
+check("restored big photo", copies.first { $0.store == "Corner Shop" }?.pages.first?.image == Data(repeating: 7, count: 400_000))
+check("restored item and service", copy?.items.first?.serviceMonths == 6 && copy?.items.first?.services.first?.note == "New brushes")
+check("restored business part", copies.first { $0.store == "Phone Co" }?.businessPart == 20)
+let again = try Backup.restore(from: backup, into: fresh)
+check("restoring twice adds nothing", again == Backup.Result(receipts: 0, subscriptions: 0, jobs: 0, skipped: 8))
+fresh.delete(copy!)
+try fresh.save()
+check("only the missing one returns", try Backup.restore(from: backup, into: fresh).receipts == 1)
+check("its photo is the right one", try fresh.fetch(FetchDescriptor<Receipt>()).first { $0.store == "Ace, Hardware" }?.pages.first?.image == Data([1, 2, 3]))
+let whole = try Data(contentsOf: backup)
+let broken = FileManager.default.temporaryDirectory.appendingPathComponent("broken.tuckaway")
+for (name, data) in [("cut short", whole.dropLast(10)), ("not a backup", Data("hello".utf8)), ("empty", Data())] {
+    try Data(data).write(to: broken)
+    let empty = try library()
+    let refused = (try? Backup.restore(from: broken, into: empty)) == nil
+    check("\(name): refused, nothing added", try refused && empty.fetchCount(FetchDescriptor<Receipt>()) == 0)
+}
+
 context.delete(job)
 try context.save()
 check("deleting a job keeps its receipts", tools.job == nil && tools.store == "Ace, Hardware")

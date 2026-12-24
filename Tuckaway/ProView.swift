@@ -113,6 +113,7 @@ struct PrivacyView: View {
                 Text("Receipt photos, screenshots and statements are read on the device, using Apple's text recognition and, where available, Apple Intelligence.")
                 Text("When you import subscriptions, only the ones you keep are saved. The screenshot or statement is not.")
                 Text("An accountant export leaves this iPhone only when you share it.")
+                Text("A backup file holds everything you've saved, and goes only where you send it.")
                 Text("Your iPhone's own backup may include Tuckaway's data, depending on your settings.")
                 Text("Purchases are handled by Apple. Tuckaway only learns which plan is active.")
                 Text("Deleting an item deletes its details. A receipt's photos are deleted with its last item.")

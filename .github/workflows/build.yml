@@ -24,7 +24,7 @@ jobs:
         run: |
           SHARED="Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift Tuckaway/Expenses.swift"
           xcrun -sdk macosx swiftc UpgradeTest/Old/*.swift $SHARED -o /tmp/old
-          xcrun -sdk macosx swiftc UpgradeTest/main.swift Tuckaway/Models.swift Tuckaway/ExpenseExport.swift $SHARED -o /tmp/new
+          xcrun -sdk macosx swiftc UpgradeTest/main.swift Tuckaway/Models.swift Tuckaway/ExpenseExport.swift Tuckaway/Backup.swift $SHARED -o /tmp/new
           mkdir /tmp/upgrade
           /tmp/old /tmp/upgrade/store.sqlite
           /tmp/new /tmp/upgrade/store.sqlite

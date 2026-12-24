@@ -61,6 +61,7 @@ struct SettingsView: View {
                         ? "It helps name products and choose categories. Everything stays on this iPhone."
                         : "Scanning still works. Product names and categories may need more correcting.")
                 }
+                BackupSection()
                 Section {
                     Button(ProStore.shared.isBusiness ? "Tuckaway Business is active" : ProStore.shared.isPro ? "Tuckaway Pro is active" : "Get Tuckaway Pro") { showPro = true }
                     NavigationLink("Privacy") { PrivacyView() }

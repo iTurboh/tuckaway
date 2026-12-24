@@ -224,7 +224,7 @@ struct SubscriptionDetailView: View {
     }
 
     private func saved() {
-        try? context.save()
+        context.saveOrReport()
         ReminderService.sync()
     }
 }
