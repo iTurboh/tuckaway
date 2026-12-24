@@ -64,7 +64,7 @@ struct BusinessView: View {
                 if !shown.isEmpty { categories(shown) }
                 Section {
                     NavigationLink { JobsView() } label: { link("Jobs and clients", "person.crop.rectangle", count: jobs.filter { !$0.isClosed }.count) }
-                    NavigationLink { EquipmentView() } label: { link("Equipment", "wrench.adjustable", count: items.filter { $0.isEquipment && $0.isBusiness && $0.retiredOn == nil }.count) }
+                    NavigationLink { EquipmentView() } label: { link("Equipment list", "wrench.adjustable", count: items.filter { $0.isEquipment && $0.isBusiness && $0.retiredOn == nil }.count) }
                     NavigationLink { ExportView() } label: { Label("Export for an accountant", systemImage: "square.and.arrow.up") }
                 } footer: {
                     let yearly = TrackedSubscription.yearlyTotals(subscriptions.filter(\.isBusiness))

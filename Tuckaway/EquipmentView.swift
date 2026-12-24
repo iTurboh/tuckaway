@@ -41,7 +41,7 @@ struct EquipmentView: View {
                 ContentUnavailableView("No equipment yet", systemImage: "wrench.adjustable", description: Text("Save a business receipt and track its products. They show up here to add."))
             }
         }
-        .navigationTitle("Equipment")
+        .navigationTitle("Equipment list")
         .navigationBarTitleDisplayMode(.inline)
     }
 

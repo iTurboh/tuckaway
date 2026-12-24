@@ -179,7 +179,7 @@ final class TuckawayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Coming up"].waitForExistence(timeout: 5))
         snap("42-home-business")
         app.tabBars.buttons["Business"].tap()
-        let equipment = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Equipment' AND NOT label CONTAINS '$'")).firstMatch
+        let equipment = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Equipment list'")).firstMatch
         for _ in 0..<3 where !equipment.isHittable { app.swipeUp() }
         equipment.tap()
         XCTAssertTrue(app.staticTexts["In use"].waitForExistence(timeout: 5))
