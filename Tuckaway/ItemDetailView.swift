@@ -42,8 +42,8 @@ struct ItemDetailView: View {
                 Section { Label("You returned this item", systemImage: "arrow.uturn.backward") }
             } else {
                 Section("Deadlines") {
-                    deadline("Return window", ends: item.returnBy, source: item.returnSource)
-                    deadline("Warranty", ends: item.warrantyEnds, source: item.warrantySource)
+                    deadline("Return window", ends: item.returnBy, source: item.returnSource, soonWithin: Urgency.returnSoon)
+                    deadline("Warranty", ends: item.warrantyEnds, source: item.warrantySource, soonWithin: Urgency.warrantySoon)
                 }
             }
             Section("Purchase") {
@@ -105,7 +105,7 @@ struct ItemDetailView: View {
     }
 
     @ViewBuilder
-    private func deadline(_ title: String, ends: Date?, source: TermSource) -> some View {
+    private func deadline(_ title: String, ends: Date?, source: TermSource, soonWithin: Int) -> some View {
         if let ends {
             let days = DeadlineMath.daysLeft(until: ends)
             VStack(alignment: .leading, spacing: 8) {
@@ -114,10 +114,10 @@ struct ItemDetailView: View {
                     Spacer()
                     Text(DeadlineMath.countdown(days))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(days < 0 ? Color.secondary : days <= 3 ? .urgent : days <= 30 ? .soon : .brand)
+                        .foregroundStyle(Urgency.color(days, soonWithin: soonWithin))
                 }
                 ProgressView(value: elapsed(until: ends))
-                    .tint(days < 0 ? .gray : days <= 3 ? .urgent : days <= 30 ? .soon : .brand)
+                    .tint(Urgency.color(days, soonWithin: soonWithin))
                     .accessibilityHidden(true)
                 Text(["\(days < 0 ? "Ended" : "Ends") \(ends.formatted(date: .long, time: .omitted))", source.label].compactMap { $0 }.joined(separator: ". "))
                     .font(.footnote).foregroundStyle(.secondary)

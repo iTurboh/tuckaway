@@ -13,9 +13,9 @@ struct ProView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Tuckaway Pro").font(.largeTitle.weight(.bold))
-                        Text("The free version scans receipts, sends reminders and holds \(ProStore.freeItemLimit) items. Pro adds:").foregroundStyle(.secondary)
+                        Text("The free version scans receipts, sends reminders and holds \(ProStore.freeItemLimit) items and \(ProStore.freeSubscriptionLimit) subscriptions. Pro adds:").foregroundStyle(.secondary)
                     }
-                    Label("Unlimited items", systemImage: "infinity")
+                    Label("Unlimited items and subscriptions", systemImage: "infinity")
                     Label("Proof of purchase PDFs for claims and returns", systemImage: "doc.richtext")
                 }
                 Section {
@@ -87,8 +87,9 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Your receipts, photos and product details are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
-                Text("Receipt photos are read on the device, using Apple's text recognition and, where available, Apple Intelligence.")
+                Text("Your receipts, photos, product details and subscriptions are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
+                Text("Receipt photos, screenshots and statements are read on the device, using Apple's text recognition and, where available, Apple Intelligence.")
+                Text("When you import subscriptions, only the ones you keep are saved. The screenshot or statement is not.")
                 Text("Your iPhone's own backup may include Tuckaway's data, depending on your settings.")
                 Text("Purchases are handled by Apple. Tuckaway only learns whether Pro is active.")
                 Text("Deleting an item deletes its details. A receipt's photos are deleted with its last item.")

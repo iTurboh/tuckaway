@@ -19,8 +19,14 @@ jobs:
 
       - name: Logic checks
         run: |
-          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift LogicTests/main.swift -o /tmp/logic
+          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift LogicTests/main.swift -o /tmp/logic
           /tmp/logic
+
+      - name: Saved receipts survive the update
+        run: |
+          xcrun -sdk macosx swiftc Tuckaway/Models.swift Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift \
+            UpgradeTest/main.swift -o /tmp/upgrade
+          /tmp/upgrade
 
       - name: Build for the simulator
         if: always()

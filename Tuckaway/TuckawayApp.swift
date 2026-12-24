@@ -13,8 +13,9 @@ struct TuckawayApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
+                Tab("Home", systemImage: "house") { HomeView() }
                 Tab("Items", systemImage: "archivebox") { LibraryView() }
-                Tab("Deadlines", systemImage: "calendar") { DeadlinesView() }
+                Tab("Subscriptions", systemImage: "arrow.trianglehead.2.clockwise") { SubscriptionsView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }
             .tint(.brand)

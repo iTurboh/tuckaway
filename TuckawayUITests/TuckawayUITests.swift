@@ -35,7 +35,8 @@ final class TuckawayUITests: XCTestCase {
     /// Reads a drawn receipt with the real text recognition, then checks what was saved.
     func testScanToDeadline() {
         app.launch()
-        snap("01-empty")
+        snap("00-home-empty")
+        app.tabBars.buttons["Items"].tap()
         app.buttons["Add a receipt"].tap()
         snap("02-add")
         app.buttons["Use sample receipt"].tap()
@@ -55,23 +56,65 @@ final class TuckawayUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["Return window"].waitForExistence(timeout: 5))
         snap("06-detail")
-        app.tabBars.buttons["Deadlines"].tap()
-        XCTAssertTrue(app.staticTexts["Next 30 days"].waitForExistence(timeout: 5))
-        snap("07-deadlines")
-        app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Return window closes'")).firstMatch.tap()
         let delete = app.buttons["Delete item"]
         for _ in 0..<4 where !delete.isHittable { app.swipeUp() }
         delete.tap()
         app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Deadlines"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Items"].waitForExistence(timeout: 5))
+        XCTAssertFalse(row.exists)
         app.tabBars.buttons["Settings"].tap()
         snap("08-settings")
+    }
+
+    /// The same receipt photographed in poor light.
+    func testDarkPhoto() {
+        app.launch()
+        app.tabBars.buttons["Items"].tap()
+        app.buttons["Add a receipt"].tap()
+        app.buttons["Use dark sample"].tap()
+        XCTAssertTrue(app.staticTexts["Compare with your receipt"].waitForExistence(timeout: 90))
+        XCTAssertEqual(app.textFields["Store"].value as? String, "Northside Electronics")
+        XCTAssertTrue(app.buttons["Return window, 30 days"].exists)
+        snap("11-dark-photo")
+    }
+
+    /// Reads a drawn Subscriptions page, saves it, cancels one, and checks Home.
+    func testSubscriptions() {
+        app.launch()
+        app.tabBars.buttons["Subscriptions"].tap()
+        snap("20-subs-empty")
+        app.buttons["Add subscriptions"].tap()
+        snap("21-subs-add")
+        app.buttons["Use sample screenshot"].tap()
+        XCTAssertTrue(app.navigationBars["Found 3"].waitForExistence(timeout: 90))
+        snap("22-subs-review")
+        app.buttons["Save"].tap()
+        allowPrompts()
+        // 12.99 + 24.00 / 12 + 4.99
+        XCTAssertTrue(app.staticTexts["$19.98"].waitForExistence(timeout: 10))
+        snap("23-subs")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Sketch Daily'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["$155.88"].waitForExistence(timeout: 5))
+        snap("24-subs-detail")
+        app.buttons["I cancelled this"].tap()
+        app.buttons["Yes, mark as cancelled"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["I subscribed again"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["$6.99"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        app.buttons["Add receipt"].tap()
+        app.buttons["Use sample receipt"].tap()
+        XCTAssertTrue(app.staticTexts["Compare with your receipt"].waitForExistence(timeout: 90))
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Coming up"].waitForExistence(timeout: 10))
+        snap("25-home")
     }
 
     /// The free version offers Pro instead of exporting.
     func testExportNeedsPro() {
         app.launchEnvironment["TUCKAWAY_FREE"] = "1"
         app.launch()
+        app.tabBars.buttons["Items"].tap()
         app.buttons["Add a receipt"].tap()
         app.buttons["Enter by hand"].tap()
         let name = app.textFields["Product name"]
@@ -92,6 +135,7 @@ final class TuckawayUITests: XCTestCase {
     func testExport() {
         app.launchEnvironment["TUCKAWAY_PRO"] = "1"
         app.launch()
+        app.tabBars.buttons["Items"].tap()
         app.buttons["Add a receipt"].tap()
         app.buttons["Use sample receipt"].tap()
         XCTAssertTrue(app.staticTexts["Compare with your receipt"].waitForExistence(timeout: 90))

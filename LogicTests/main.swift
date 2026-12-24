@@ -112,5 +112,40 @@ check("name and price rejoin", RowBuilder.rows(from: [
     TextPiece(text: "TOTAL", x: 0.1, midY: 0.33, height: 0.02), TextPiece(text: "9.00", x: 0.8, midY: 0.331, height: 0.02),
 ]), ["MUG  9.00", "TOTAL  9.00"])
 
+// Billing dates
+func next(_ cycle: BillingCycle, _ anchor: Date, _ today: Date) -> Date { cycle.next(from: anchor, today: today, calendar: calendar) }
+check("next month", next(.monthly, day(2026, 11, 5), day(2026, 12, 23)), day(2027, 1, 5))
+check("due today", next(.monthly, day(2026, 11, 23), day(2026, 12, 23)), day(2026, 12, 23))
+check("future start stays", next(.monthly, day(2027, 1, 9), day(2026, 12, 23)), day(2027, 1, 9))
+check("31st in February", next(.monthly, day(2027, 1, 31), day(2027, 2, 10)), day(2027, 2, 28))
+check("back to the 31st", next(.monthly, day(2027, 1, 31), day(2027, 3, 1)), day(2027, 3, 31))
+check("weekly", next(.weekly, day(2026, 12, 1), day(2026, 12, 23)), day(2026, 12, 29))
+check("yearly leap day", next(.yearly, day(2024, 2, 29), day(2026, 12, 23)), day(2027, 2, 28))
+check("quarterly", next(.quarterly, day(2026, 1, 15), day(2026, 12, 23)), day(2027, 1, 15))
+check("three ahead", BillingCycle.monthly.upcoming(3, from: day(2026, 12, 25), today: day(2026, 12, 23), calendar: calendar),
+      [day(2026, 12, 25), day(2027, 1, 25), day(2027, 2, 25)])
+
+// Subscriptions from text
+let subs = SubscriptionParser(today: day(2026, 12, 23), calendar: calendar, monthFirst: true)
+var list = subs.parse(["9:41", "Subscriptions", "Active", "Apple Music", "Individual (Monthly)", "Renews Jan 4  $10.99",
+                       "Sketch Daily", "Pro (1 Year)", "Renews March 2, 2027", "$29.99", "Weather Pal", "Premium Monthly", "Expires on Dec 30",
+                       "Inactive", "Old App", "Monthly", "Expired Jan 3  $4.99"])
+check("page: names", list.map(\.name), ["Apple Music", "Sketch Daily", "Weather Pal"])
+check("page: prices", list.map(\.price), [money("10.99"), money("29.99"), nil])
+check("page: cycles", list.map(\.cycle), [.monthly, .yearly, .monthly])
+check("page: dates", list.map(\.next), [day(2027, 1, 4), day(2027, 3, 2), day(2026, 12, 30)])
+check("page: ending", list.map(\.isEnding), [false, false, true])
+list = subs.parse(["Thanks for joining", "Netflix Standard", "$17.99/month", "Next billing date: January 12, 2027"])
+check("email", list, [ParsedSubscription(name: "Netflix", price: money("17.99"), cycle: .monthly, next: day(2027, 1, 12), category: .streaming)])
+list = subs.parse(["11/12 SPOTIFY USA 877-778-1161 NY  11.99", "11/20 STARBUCKS 0123  6.45", "12/03 NETFLIX.COM  17.99",
+                   "12/12 SPOTIFY USA 877-778-1161 NY  11.99", "12/14 SHELL OIL  40.10"])
+check("statement: names", list.map(\.name), ["Spotify", "Netflix"])
+check("statement: next charge", list.map(\.next), [day(2027, 1, 12), day(2027, 1, 3)])
+check("statement is marked", list.allSatisfy(\.fromStatement), true)
+list = subs.parse(["Focus Timer", "7-day free trial", "Trial ends Dec 28", "$39.99 per year"])
+check("trial", list, [ParsedSubscription(name: "Focus Timer", price: money("39.99"), cycle: .yearly, next: day(2026, 12, 28), isTrial: true)])
+check("a shop receipt has none", subs.parse(electronics), [])
+check("no part-word matches", KnownService.find(in: "CANVAS SHOES")?.name, nil)
+
 print(failures == 0 ? "All logic checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

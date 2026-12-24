@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(ReminderService.returnLeadKey) private var returnLead = 3
     @AppStorage(ReminderService.warrantyLeadKey) private var warrantyLead = 30
+    @AppStorage(ReminderService.renewalLeadKey) private var renewalLead = 2
     @AppStorage(ReminderService.hourKey) private var hour = 9
     @AppStorage(SmartReader.lastScanKey) private var lastScan = ""
     @Environment(\.openURL) private var openURL
@@ -27,13 +28,16 @@ struct SettingsView: View {
                     Picker("Before a warranty ends", selection: $warrantyLead) {
                         ForEach([14, 30, 60, 90], id: \.self) { Text("\($0) days").tag($0) }
                     }
+                    Picker("Before a subscription renews", selection: $renewalLead) {
+                        ForEach([1, 2, 3, 7], id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
+                    }
                     Picker("Time of day", selection: $hour) {
                         ForEach(6...21, id: \.self) { Text(label(forHour: $0)).tag($0) }
                     }
                 } header: {
                     Text("Reminders")
                 } footer: {
-                    Text("You also get one on the last day to return, and a week before a warranty ends.")
+                    Text("You also get one on the last day to return, and a week before a warranty ends, and in the 2 days before a free trial ends. Weekly subscriptions don't send reminders.")
                 }
                 Section {
                     LabeledContent("Apple Intelligence", value: readerLabel)
@@ -52,7 +56,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .sheet(isPresented: $showPro) { ProView() }
-            .onChange(of: [returnLead, warrantyLead, hour]) { ReminderService.sync() }
+            .onChange(of: [returnLead, warrantyLead, renewalLead, hour]) { ReminderService.sync() }
             .task(id: scenePhase) {
                 blocked = await ReminderService.isBlocked()
                 reader = SmartReader.status

@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import VisionKit
 
 /// Choose a photo source, wait for the reading, then review.
@@ -13,6 +14,7 @@ struct AddReceiptView: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var problem: String?
     @State private var showPro = false
+    @State private var choosingFile = false
 
     private var isFull: Bool { !ProStore.shared.canAdd(1, to: existing) }
 
@@ -42,10 +44,12 @@ struct AddReceiptView: View {
                 PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
                     Label("Choose from Photos", systemImage: "photo.on.rectangle")
                 }
+                Button { choosingFile = true } label: { Label("Choose a PDF", systemImage: "doc") }
                 Button { draft = ReceiptDraft() } label: { Label("Enter by hand", systemImage: "square.and.pencil") }
                 #if DEBUG
                 if ProcessInfo.processInfo.environment["TUCKAWAY_SAMPLE"] != nil {
                     Button("Use sample receipt") { read([SampleReceipt.image()]) }
+                    Button("Use dark sample") { read([SampleReceipt.image(dark: true)]) }
                 }
                 #endif
             } footer: {
@@ -77,6 +81,11 @@ struct AddReceiptView: View {
             .ignoresSafeArea()
         }
         .sheet(isPresented: $showPro) { ProView() }
+        .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.pdf]) { result in
+            guard case .success(let url) = result else { return }
+            let images = ReceiptReader.pages(ofPDF: url, limit: 6)
+            if images.isEmpty { problem = "That PDF couldn't be opened. It may be locked." } else { read(images) }
+        }
         .onChange(of: picked) { _, chosen in
             guard !chosen.isEmpty else { return }
             picked = []
@@ -144,7 +153,7 @@ struct DocumentCamera: UIViewControllerRepresentable {
 #if DEBUG
 /// A made-up receipt, drawn as a picture so tests go through the real text recognition.
 enum SampleReceipt {
-    static func image() -> UIImage {
+    static func image(dark: Bool = false) -> UIImage {
         let bought = Calendar.current.date(byAdding: .day, value: -4, to: Date()) ?? Date()
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: bought)
         let date = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
@@ -154,11 +163,31 @@ enum SampleReceipt {
             ("SUBTOTAL", "264.49"), ("SALES TAX", "21.16"), ("TOTAL", "285.65"), ("", ""),
             ("Returns accepted within 30 days", ""), ("with receipt.", ""), ("1 year manufacturer warranty.", ""),
         ]
+        return draw(rows, paper: dark ? UIColor(white: 0.2, alpha: 1) : .white, ink: dark ? UIColor(white: 0.07, alpha: 1) : .black)
+    }
+
+    /// Laid out like the iPhone's own Subscriptions page, with made-up services.
+    static func subscriptions() -> UIImage {
+        func soon(_ days: Int) -> String {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "MMMM d"
+            return formatter.string(from: Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date())
+        }
+        return draw([
+            ("Subscriptions", ""), ("Active", ""), ("", ""),
+            ("Sketch Daily", ""), ("Pro (Monthly)", ""), ("Renews \(soon(5))", "$12.99"), ("", ""),
+            ("Weather Pal", ""), ("Premium (1 Year)", ""), ("Renews \(soon(40))", "$24.00"), ("", ""),
+            ("Focus Timer", ""), ("Free trial (Monthly)", ""), ("Trial ends \(soon(3))", "$4.99"),
+        ], paper: .white, ink: .black)
+    }
+
+    private static func draw(_ rows: [(String, String)], paper: UIColor, ink: UIColor) -> UIImage {
         let size = CGSize(width: 900, height: 1100)
         return UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.white.setFill()
+            paper.setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            let style: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 36, weight: .medium), .foregroundColor: UIColor.black]
+            let style: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 36, weight: .medium), .foregroundColor: ink]
             for (index, row) in rows.enumerated() {
                 let y = 60 + CGFloat(index) * 70
                 row.0.draw(at: CGPoint(x: 50, y: y), withAttributes: style)

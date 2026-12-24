@@ -10,6 +10,7 @@ final class ProStore {
     /// These must match the product IDs created in App Store Connect.
     static let productIDs = ["tuckaway.pro.yearly", "tuckaway.pro.monthly", "tuckaway.pro.lifetime"]
     static let freeItemLimit = 10
+    static let freeSubscriptionLimit = 5
 
     private(set) var isPro = false
     private(set) var products: [Product] = []
@@ -43,6 +44,10 @@ final class ProStore {
 
     func canAdd(_ count: Int, to existing: Int) -> Bool {
         isPro || existing + count <= Self.freeItemLimit
+    }
+
+    func canAddSubscriptions(_ count: Int, to existing: Int) -> Bool {
+        isPro || existing + count <= Self.freeSubscriptionLimit
     }
 
     func refresh() async {

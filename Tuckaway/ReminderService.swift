@@ -8,8 +8,9 @@ import UserNotifications
 enum ReminderService {
     static let returnLeadKey = "returnLead"
     static let warrantyLeadKey = "warrantyLead"
+    static let renewalLeadKey = "renewalLead"
     static let hourKey = "reminderHour"
-    static let defaults: [String: Any] = [returnLeadKey: 3, warrantyLeadKey: 30, hourKey: 9]
+    static let defaults: [String: Any] = [returnLeadKey: 3, warrantyLeadKey: 30, renewalLeadKey: 2, hourKey: 9]
     private static var running: Task<Void, Never>?
 
     static func askIfNeeded() async {
@@ -42,7 +43,8 @@ enum ReminderService {
     private static func rebuild() async {
         let center = UNUserNotificationCenter.current()
         let items = (try? AppData.container.mainContext.fetch(FetchDescriptor<OwnedItem>())) ?? []
-        let planned = items.flatMap(plan).filter { $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
+        let subscriptions = (try? AppData.container.mainContext.fetch(FetchDescriptor<TrackedSubscription>())) ?? []
+        let planned = (items.flatMap(plan) + subscriptions.flatMap(plan)).filter { $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
         center.removeAllPendingNotificationRequests()
         for entry in planned {
             let content = UNMutableNotificationContent()
@@ -53,6 +55,34 @@ enum ReminderService {
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: entry.id, content: content, trigger: trigger))
         }
+    }
+
+    private static func plan(for subscription: TrackedSubscription) -> [Planned] {
+        let calendar = Calendar.current
+        let settings = UserDefaults.standard
+        let lead = settings.integer(forKey: renewalLeadKey)
+        func entry(_ kind: String, _ date: Date, daysBefore: Int, title: String, body: String) -> Planned? {
+            guard let day = calendar.date(byAdding: .day, value: -daysBefore, to: date),
+                  let time = calendar.date(bySettingHour: settings.integer(forKey: hourKey), minute: 0, second: 0, of: day) else { return nil }
+            return Planned(id: "\(subscription.id)-\(kind)-\(daysBefore)", date: time, title: title, body: body)
+        }
+        func text(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
+
+        if let end = subscription.endsOn {
+            return [entry("end", end, daysBefore: 1, title: "Subscription ending", body: "\(subscription.name) ends \(text(end)).")].compactMap { $0 }
+        }
+        // Two days gives time to act, because many services want notice before a trial ends.
+        let trial = !subscription.isInTrial ? [] : [2, 1].compactMap {
+            entry("trial", subscription.billingDate, daysBefore: $0, title: "Free trial ending",
+                  body: "\(subscription.name) charges \(subscription.priceText) on \(text(subscription.billingDate)). Cancel first if you don't want it.")
+        }
+        let charges = subscription.cycle.upcoming(3, from: subscription.billingDate)
+            .filter { !(subscription.isInTrial && calendar.isDate($0, inSameDayAs: subscription.billingDate)) }
+        // Weekly charges would be noise.
+        let renewals = subscription.cycle == .weekly ? [] : charges.enumerated().compactMap { index, date in
+            entry("renewal\(index)", date, daysBefore: lead, title: "Renewing soon", body: "\(subscription.name) renews \(text(date)) for \(subscription.priceText).")
+        }
+        return trial + renewals
     }
 
     private static func plan(for item: OwnedItem) -> [Planned] {

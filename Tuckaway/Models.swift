@@ -69,12 +69,55 @@ final class OwnedItem {
     }
 }
 
+@Model
+final class TrackedSubscription {
+    var id: UUID = UUID()
+    var name: String = ""
+    var price: Decimal = Decimal(0)
+    var currency: String = "USD"
+    var cycleRaw: String = BillingCycle.monthly.rawValue
+    /// Any real charge date. Later ones are worked out from it.
+    var billingDate: Date = Date()
+    /// While this is on and billingDate is ahead, billingDate is the end of a free trial.
+    var startedAsTrial: Bool = false
+    /// Set when cancelled: the last day it can be used.
+    var endsOn: Date?
+    var categoryRaw: String = SubscriptionCategory.other.rawValue
+    var website: String = ""
+    var paidWith: String = ""
+    var notes: String = ""
+    var createdAt: Date = Date()
+
+    init() {}
+
+    var cycle: BillingCycle { BillingCycle(rawValue: cycleRaw) ?? .monthly }
+    var category: SubscriptionCategory { SubscriptionCategory(rawValue: categoryRaw) ?? .other }
+    var isCancelled: Bool { endsOn != nil }
+    var nextCharge: Date { cycle.next(from: billingDate) }
+    var isInTrial: Bool { startedAsTrial && !isCancelled && DeadlineMath.daysLeft(until: billingDate) >= 0 }
+    var perYear: Decimal { price * cycle.perYear }
+    var priceText: String { price.formatted(.currency(code: currency)) }
+    var link: URL? {
+        let text = website.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, let url = URL(string: text.contains("://") ? text : "https://\(text)"),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
+    }
+
+    /// Yearly cost by currency, largest first. Cancelled ones don't count.
+    static func yearlyTotals(_ all: [TrackedSubscription]) -> [(currency: String, amount: Decimal)] {
+        Dictionary(grouping: all.filter { !$0.isCancelled }, by: \.currency)
+            .map { ($0.key, $0.value.map(\.perYear).reduce(0, +)) }
+            .sorted { $0.1 > $1.1 }
+    }
+}
+
 enum AppData {
     static let container: ModelContainer = {
         let memoryOnly = ProcessInfo.processInfo.environment["TUCKAWAY_IN_MEMORY"] != nil
         do {
             return try ModelContainer(
-                for: Receipt.self, ReceiptPage.self, OwnedItem.self,
+                for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: memoryOnly, cloudKitDatabase: .none)
             )
         } catch {
