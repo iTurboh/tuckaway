@@ -41,7 +41,7 @@ struct SettingsView: View {
                 }
                 Section {
                     LabeledContent("Apple Intelligence", value: readerLabel)
-                    if !lastScan.isEmpty { LabeledContent("On the last scan", value: lastScan) }
+                    if !lastScan.isEmpty { LabeledContent("On the last scan", value: lastScanLabel) }
                 } header: {
                     Text("Receipt reading")
                 } footer: {
@@ -62,6 +62,11 @@ struct SettingsView: View {
                 reader = SmartReader.status
             }
         }
+    }
+
+    /// The technical reason helps while testing, so only the copy installed from GitHub shows it.
+    private var lastScanLabel: String {
+        lastScan.hasPrefix("Failed") && !ProStore.isSideloadBuild ? "Couldn't help" : lastScan
     }
 
     private var readerLabel: String {

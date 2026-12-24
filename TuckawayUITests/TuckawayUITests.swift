@@ -94,7 +94,7 @@ final class TuckawayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["$19.98"].waitForExistence(timeout: 10))
         snap("23-subs")
         app.buttons.containing(NSPredicate(format: "label CONTAINS 'Sketch Daily'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["$155.88"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '$155.88' OR value CONTAINS '$155.88'")).firstMatch.waitForExistence(timeout: 5))
         snap("24-subs-detail")
         app.buttons["I cancelled this"].tap()
         app.buttons["Yes, mark as cancelled"].firstMatch.tap()

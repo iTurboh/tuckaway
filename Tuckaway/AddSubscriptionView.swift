@@ -17,6 +17,8 @@ struct SubscriptionDraft: Identifiable {
     var website = ""
     var paidWith = ""
     var notes = ""
+    /// Whether its details are showing on the import screen.
+    var isOpen = false
     /// What to look at before saving, if anything was assumed.
     var check: String?
 
@@ -36,6 +38,7 @@ struct SubscriptionDraft: Identifiable {
         if found.price == nil { notes.append("No price found.") }
         if found.cycle == nil { notes.append("Assumed monthly.") }
         if found.next == nil { notes.append("No date found.") }
+        isOpen = found.price == nil || found.next == nil
         check = notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
@@ -51,6 +54,12 @@ struct SubscriptionDraft: Identifiable {
         website = entry.website
         paidWith = entry.paidWith
         notes = entry.notes
+    }
+
+    var summary: String {
+        let cost = price.map { "\($0.formatted(.currency(code: currency))) \(cycle.suffix)" } ?? "Price needed"
+        let day = (endsOn ?? date).formatted(.dateTime.month(.abbreviated).day())
+        return cost + (endsOn != nil ? ", ends " : isTrial ? ", trial ends " : ", next ") + day
     }
 
     var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && price != nil }
@@ -178,9 +187,14 @@ struct AddSubscriptionView: View {
             ForEach($found) { $draft in
                 Section {
                     Toggle(isOn: $draft.include) {
-                        Text(draft.name.isEmpty ? "Subscription" : draft.name).font(.headline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(draft.name.isEmpty ? "Subscription" : draft.name).font(.headline)
+                            Text(draft.summary).font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
-                    if draft.include { SubscriptionFields(draft: $draft, compact: true) }
+                    if draft.include {
+                        DisclosureGroup("Change details", isExpanded: $draft.isOpen) { SubscriptionFields(draft: $draft, compact: true) }
+                    }
                 } footer: {
                     if let check = draft.check { Text(check).foregroundStyle(Color.soon) }
                 }

@@ -58,7 +58,7 @@ struct HomeView: View {
                         }
                     }
                 } header: {
-                    Text("Coming up").font(.title3.weight(.bold)).foregroundStyle(.primary).textCase(nil)
+                    Text("Coming up").font(.title3.weight(.bold)).foregroundStyle(Color.primary).textCase(nil)
                 }
             }
             .listSectionSpacing(18)
