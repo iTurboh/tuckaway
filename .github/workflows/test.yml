@@ -33,6 +33,7 @@ jobs:
           /tmp/upgrade
 
       - name: Build for the simulator
+        timeout-minutes: 10
         if: always()
         run: |
           xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -sdk iphonesimulator \
