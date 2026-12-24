@@ -52,8 +52,11 @@ jobs:
           print(c[-1][1]['udid'])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null; sleep 45
           mkdir -p /tmp/shots
-          TEST_RUNNER_SHOTS=/tmp/shots xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway \
-            -destination "id=$ID" -derivedDataPath /tmp/dd ${ONLY:+-only-testing:TuckawayUITests/TuckawayUITests/$ONLY} -retry-tests-on-failure -test-iterations 3 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+          for TRY in 1 2; do
+            TEST_RUNNER_SHOTS=/tmp/shots xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway \
+              -destination "id=$ID" -derivedDataPath /tmp/dd ${ONLY:+-only-testing:TuckawayUITests/TuckawayUITests/$ONLY} -retry-tests-on-failure -test-iterations 3 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+            grep -q "failed to initialize for UI testing" /tmp/ui.log || break
+          done
           grep -E "error:|Test Case.*(passed|failed)|Executed" /tmp/ui.log | sort -u | head -40
           grep -A150 "^SCREEN" /tmp/ui.log | cut -c1-200 | head -300
           [ $R = 0 ] || grep -vE '^    t =|^SCREEN|^ +(Other|→)' /tmp/ui.log | tail -25 | cut -c1-400
