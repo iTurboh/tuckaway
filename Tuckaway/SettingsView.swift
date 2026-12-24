@@ -10,11 +10,23 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var blocked = false
     @State private var showPro = false
+    @State private var showBusiness = false
+    @AppStorage(Space.businessOnKey) private var businessOn = false
     @State private var reader = SmartReader.status
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Toggle("Use for business", isOn: Binding(
+                        get: { businessOn },
+                        set: { on in
+                            if on, !ProStore.shared.isBusiness { showBusiness = true } else { businessOn = on }
+                        }
+                    ))
+                } footer: {
+                    Text("Adds a Business tab for expenses, jobs, equipment and accountant exports. Turning it off hides the tab and keeps your records.")
+                }
                 Section {
                     if blocked {
                         Text("Notifications are off, so reminders can't reach you.")
@@ -50,12 +62,13 @@ struct SettingsView: View {
                         : "Scanning still works. Product names and categories may need more correcting.")
                 }
                 Section {
-                    Button(ProStore.shared.isPro ? "Tuckaway Pro is active" : "Get Tuckaway Pro") { showPro = true }
+                    Button(ProStore.shared.isBusiness ? "Tuckaway Business is active" : ProStore.shared.isPro ? "Tuckaway Pro is active" : "Get Tuckaway Pro") { showPro = true }
                     NavigationLink("Privacy") { PrivacyView() }
                 }
             }
             .navigationTitle("Settings")
             .sheet(isPresented: $showPro) { ProView() }
+            .sheet(isPresented: $showBusiness) { ProView(plan: .business) }
             .onChange(of: [returnLead, warrantyLead, renewalLead, hour]) { ReminderService.sync() }
             .task(id: scenePhase) {
                 blocked = await ReminderService.isBlocked()

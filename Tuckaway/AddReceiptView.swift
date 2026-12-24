@@ -6,6 +6,7 @@ import VisionKit
 /// Choose a photo source, wait for the reading, then review.
 struct AddReceiptView: View {
     let existing: Int
+    var forBusiness = Space.current == .business
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ReceiptDraft?
@@ -45,7 +46,7 @@ struct AddReceiptView: View {
                     Label("Choose from Photos", systemImage: "photo.on.rectangle")
                 }
                 Button { choosingFile = true } label: { Label("Choose a PDF", systemImage: "doc") }
-                Button { draft = ReceiptDraft() } label: { Label("Enter by hand", systemImage: "square.and.pencil") }
+                Button { draft = started(ReceiptDraft()) } label: { Label("Enter by hand", systemImage: "square.and.pencil") }
                 #if DEBUG
                 if ProcessInfo.processInfo.environment["TUCKAWAY_SAMPLE"] != nil {
                     Button("Use sample receipt") { read([SampleReceipt.image()]) }
@@ -110,11 +111,19 @@ struct AddReceiptView: View {
         }
     }
 
+    private func started(_ draft: ReceiptDraft) -> ReceiptDraft {
+        guard forBusiness, ProStore.shared.isBusiness else { return draft }
+        var draft = draft
+        draft.expense.isBusiness = true
+        draft.trackItems = draft.hasTrackableItems
+        return draft
+    }
+
     private func read(_ images: [UIImage]) {
         reading = true
         Task {
             defer { reading = false }
-            do { draft = try await ReceiptReader.read(images) } catch { problem = error.localizedDescription }
+            do { draft = started(try await ReceiptReader.read(images)) } catch { problem = error.localizedDescription }
         }
     }
 }

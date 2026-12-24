@@ -2,7 +2,13 @@ import SwiftData
 import SwiftUI
 
 struct SubscriptionsView: View {
-    @Query private var all: [TrackedSubscription]
+    @Query private var everyOne: [TrackedSubscription]
+    @AppStorage(Space.businessOnKey) private var businessOn = false
+    @AppStorage(Space.currentKey) private var spaceRaw = ""
+
+    private var space: Space { businessOn ? Space(rawValue: spaceRaw) ?? .everything : .everything }
+    private var all: [TrackedSubscription] { everyOne.filter { space.shows(isBusiness: $0.isBusiness) } }
+
     @State private var adding = false
     @State private var yearly = false
 
@@ -36,13 +42,14 @@ struct SubscriptionsView: View {
                 }
             }
             .navigationTitle("Subscriptions")
-            .navigationDestination(for: TrackedSubscription.self) { SubscriptionDetailView(subscription: $0) }
+            .appPages()
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { SpaceMenu() }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add subscription", systemImage: "plus") { adding = true }
                 }
             }
-            .sheet(isPresented: $adding) { AddSubscriptionView(existing: all) }
+            .sheet(isPresented: $adding) { AddSubscriptionView(existing: everyOne) }
         }
     }
 
@@ -133,6 +140,7 @@ struct SubscriptionDetailView: View {
     @State private var editing = false
     @State private var confirmDelete = false
     @State private var confirmCancel = false
+    @AppStorage(Space.businessOnKey) private var businessOn = false
 
     var body: some View {
         // The page is still sliding away when it is deleted, and a deleted entry can't be read.
@@ -164,6 +172,7 @@ struct SubscriptionDetailView: View {
                     }
                 }
                 LabeledContent("Category", value: subscription.category.label)
+                if businessOn { LabeledContent("Used for", value: subscription.isBusiness ? "Business" : "Personal") }
                 if !subscription.paidWith.isEmpty { LabeledContent("Paid with", value: subscription.paidWith) }
                 if !subscription.notes.isEmpty { Text(subscription.notes) }
             }

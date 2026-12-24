@@ -14,6 +14,9 @@ struct ParsedReceipt: Equatable {
     /// True when 03/04 could be March 4 or April 3, or when no date was found.
     var dateNeedsCheck = true
     var total: Decimal?
+    var tax: Decimal?
+    /// The kind of card and its last four digits, or "Cash".
+    var paidWith = ""
     var currency: String?
     var returnTerm = CoverTerm.none
     var warranty = CoverTerm.none
@@ -87,6 +90,8 @@ struct ReceiptParser {
             result.dateNeedsCheck = found.ambiguous
         }
         result.total = total(in: lines)
+        result.tax = tax(in: lines)
+        result.paidWith = paidWith(in: lines)
         result.currency = currency(in: text)
         result.noReturns = Self.has(#"\b(all sales (are )?final|final sale|no returns|non[- ]?returnable|no refunds)\b"#, text)
 
@@ -235,6 +240,32 @@ struct ReceiptParser {
             if best == nil || score > best!.score { best = (score, value) }
         }
         return best?.value
+    }
+
+    private func tax(in lines: [String]) -> Decimal? {
+        var sum: Decimal?
+        for line in lines {
+            guard Self.has(#"\b(tax|vat|gst|hst|pst)\b"#, line),
+                  !Self.has(#"\btax (id|no|number|invoice|reg)|\b(before|excl\w*|pre-?) ?tax|taxable"#, line) else { continue }
+            let isTotal = Self.has(#"\btotal (sales )?(tax|vat)\b|\btax total\b"#, line)
+            if !isTotal, Self.has(#"\btotal\b"#, line) { continue }
+            // "TAX 8.25%  2.14": the rate is not an amount.
+            let amounts = Self.amounts(in: Self.replacing(#"\d+(?:[.,]\d+)?\s*%"#, in: line, with: " "))
+            guard let amount = amounts.last else { continue }
+            if isTotal { return amount }
+            sum = (sum ?? 0) + amount
+        }
+        return sum
+    }
+
+    private func paidWith(in lines: [String]) -> String {
+        for line in lines {
+            guard let m = Self.matches(#"\b(visa|master ?card|amex|american express|discover|debit)\b[^0-9]{0,25}(\d{4})(?![\d.,]|\s?\d{4}\b)"#, line).first else { continue }
+            let kind = m[1].lowercased()
+            let name = kind.hasPrefix("master") ? "Mastercard" : kind.hasPrefix("am") ? "Amex" : kind.capitalized
+            return "\(name) \(m[2])"
+        }
+        return lines.contains { Self.has(#"^\W*cash\b(?! ?back)"#, $0) && !Self.amounts(in: $0).isEmpty } ? "Cash" : ""
     }
 
     private func currency(in text: String) -> String? {

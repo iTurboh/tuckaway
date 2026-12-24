@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 struct LibraryView: View {
-    @Query(sort: \OwnedItem.createdAt, order: .reverse) private var items: [OwnedItem]
+    @Query(sort: \OwnedItem.createdAt, order: .reverse) private var allItems: [OwnedItem]
     @State private var query = ""
     @State private var category: ItemCategory?
     @State private var order = Order.newest
@@ -11,6 +11,12 @@ struct LibraryView: View {
     enum Order: String, CaseIterable {
         case newest = "Newest purchase", ending = "Ending soonest", name = "Name"
     }
+
+    @AppStorage(Space.businessOnKey) private var businessOn = false
+    @AppStorage(Space.currentKey) private var spaceRaw = ""
+
+    private var space: Space { businessOn ? Space(rawValue: spaceRaw) ?? .everything : .everything }
+    private var items: [OwnedItem] { allItems.filter { space.shows(isBusiness: $0.isBusiness) } }
 
     private var shown: [OwnedItem] {
         let found = items.filter { (category == nil || $0.category == category) && (query.isEmpty || $0.matches(query)) }
@@ -46,8 +52,9 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle("Items")
-            .navigationDestination(for: OwnedItem.self) { ItemDetailView(item: $0) }
+            .appPages()
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { SpaceMenu() }
                 if !items.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         Menu("Sort", systemImage: "arrow.up.arrow.down") {
@@ -61,7 +68,7 @@ struct LibraryView: View {
                     Button("Add receipt", systemImage: "plus") { adding = true }
                 }
             }
-            .sheet(isPresented: $adding) { AddReceiptView(existing: items.count) }
+            .sheet(isPresented: $adding) { AddReceiptView(existing: allItems.count) }
         }
     }
 

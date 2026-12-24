@@ -13,6 +13,55 @@ struct ItemDraft: Identifiable {
     var notes = ""
     var warranty = CoverTerm.none
     var warrantySource = TermSource.none
+    var isEquipment = false
+}
+
+/// The business side of a receipt.
+struct ExpenseDraft {
+    var isBusiness = false
+    var total: Decimal?
+    var isPartial = false
+    var part: Decimal?
+    var tax: Decimal?
+    var category: ExpenseCategory?
+    var purpose = ""
+    var paidWith = ""
+    var job: Job?
+    var isBillable = false
+
+    init() {}
+
+    init(_ receipt: Receipt) {
+        isBusiness = receipt.isBusiness
+        total = receipt.total
+        isPartial = receipt.businessPart != nil
+        part = receipt.businessPart
+        tax = receipt.tax
+        category = receipt.expenseCategory
+        purpose = receipt.purpose
+        paidWith = receipt.paidWith
+        job = receipt.job
+        isBillable = receipt.isBillable
+    }
+
+    var isComplete: Bool {
+        guard isBusiness else { return true }
+        guard let total else { return false }
+        guard isPartial else { return true }
+        return part.map { $0 <= total } ?? false
+    }
+
+    func apply(to receipt: Receipt) {
+        receipt.isBusiness = isBusiness
+        receipt.total = total
+        receipt.tax = tax
+        receipt.paidWith = paidWith.trimmingCharacters(in: .whitespaces)
+        receipt.businessPart = isBusiness && isPartial ? part : nil
+        receipt.expenseCategoryRaw = isBusiness ? category?.rawValue ?? "" : ""
+        receipt.purpose = isBusiness ? purpose.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        receipt.job = isBusiness ? job : nil
+        receipt.isBillable = isBusiness && job != nil && isBillable
+    }
 }
 
 /// Everything on the review screen. Nothing is stored until the person taps Save.
@@ -34,6 +83,9 @@ struct ReceiptDraft: Identifiable {
     var pages: [Data] = []
     /// True when the values came from a scan and need a look.
     var scanned = false
+    var expense = ExpenseDraft()
+    /// Off for receipts like lunch, where only the expense matters.
+    var trackItems = true
 
     init() {}
 
@@ -45,6 +97,10 @@ struct ReceiptDraft: Identifiable {
         noReturns = parsed.noReturns
         currency = parsed.currency ?? currency
         total = parsed.total
+        expense.total = parsed.total
+        expense.tax = parsed.tax
+        expense.paidWith = parsed.paidWith
+        expense.category = ExpenseCategory.guess(store: parsed.store, items: parsed.items.map { ($0.category, $0.price) })
         self.text = text
         returnTerm = parsed.returnTerm
         returnSource = parsed.returnTerm == .none ? .none : .receipt
@@ -75,17 +131,24 @@ struct ReceiptDraft: Identifiable {
         )]
     }
 
-    var included: [ItemDraft] { items.filter(\.include) }
+    var included: [ItemDraft] { trackItems ? items.filter(\.include) : [] }
+
+    /// Whether a business receipt has something with a return window, a warranty or a serial number to track.
+    var hasTrackableItems: Bool {
+        returnTerm != .none || items.contains {
+            $0.warranty != .none || [.electronics, .appliances, .furniture, .tools].contains($0.category)
+        }
+    }
 
     var canSave: Bool {
-        !included.isEmpty && included.allSatisfy { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        expense.isComplete && (expense.isBusiness || !included.isEmpty) && included.allSatisfy { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
     func insert(into context: ModelContext) {
         let receipt = Receipt()
         context.insert(receipt)
         apply(to: receipt)
-        receipt.total = total
+        expense.apply(to: receipt)
         receipt.text = text
         for (index, page) in pages.enumerated() {
             let page = ReceiptPage(image: page, position: index)
@@ -97,6 +160,7 @@ struct ReceiptDraft: Identifiable {
             context.insert(item)
             item.receipt = receipt
             apply(draft, to: item)
+            item.isEquipment = expense.isBusiness && draft.isEquipment
         }
     }
 

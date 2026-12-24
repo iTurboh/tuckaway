@@ -4,9 +4,15 @@ import SwiftUI
 @main
 struct TuckawayApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Space.businessOnKey) private var businessOn = false
 
     init() {
         UserDefaults.standard.register(defaults: ReminderService.defaults)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["TUCKAWAY_IN_MEMORY"] != nil {
+            for key in [Space.businessOnKey, Space.currentKey] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        #endif
         ProStore.shared.start()
     }
 
@@ -15,6 +21,9 @@ struct TuckawayApp: App {
             TabView {
                 Tab("Home", systemImage: "house") { HomeView() }
                 Tab("Items", systemImage: "archivebox") { LibraryView() }
+                if businessOn {
+                    Tab("Business", systemImage: "briefcase") { BusinessView() }
+                }
                 Tab("Subscriptions", systemImage: "arrow.trianglehead.2.clockwise") { SubscriptionsView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }

@@ -11,18 +11,36 @@ struct ReviewView: View {
     @Environment(\.modelContext) private var context
     @State private var showPro = false
     @State private var photo: PhotoChoice?
+    @State private var looksSaved = false
+    @AppStorage(Space.businessOnKey) private var businessOn = false
 
     private var others: Int { max(0, (editing?.receipt?.items.count ?? 1) - 1) }
 
     var body: some View {
         Form {
             if draft.scanned { scanSummary }
+            if businessOn, editing == nil {
+                Section {
+                    Picker("Used for", selection: $draft.expense.isBusiness) {
+                        Text("Personal").tag(false)
+                        Text("Business").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: draft.expense.isBusiness) { _, business in draft.trackItems = !business || draft.hasTrackableItems }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
             Section {
                 TextField("Store", text: $draft.store)
                 DatePicker("Purchased", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     .onChange(of: draft.date) { draft.dateNeedsCheck = false }
                 if draft.dateNeedsCheck {
                     Label("Check this date. It was missing or could be read two ways.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(Color.soon)
+                }
+                if looksSaved {
+                    Label("You already saved a receipt with this store, date and total.", systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote).foregroundStyle(Color.soon)
                 }
             } header: {
@@ -32,19 +50,18 @@ struct ReviewView: View {
                     Text("The store and date are shared with \(others) other \(others == 1 ? "item" : "items") on this receipt.")
                 }
             }
-            Section {
-                TermPicker(title: "Return window", term: $draft.returnTerm, source: $draft.returnSource, start: draft.date,
-                           presets: [.days(14), .days(30), .days(60), .days(90)])
-            } footer: {
-                if draft.noReturns { Text("This receipt appears to say that returns aren't accepted.") }
+            if draft.expense.isBusiness {
+                ExpenseFields(expense: $draft.expense, currency: draft.currency)
+                Section {
+                    Toggle("Track products too", isOn: $draft.trackItems)
+                } footer: {
+                    Text("Turn on for anything with a return window, a warranty or a serial number.")
+                }
             }
-            ForEach($draft.items) { $item in
-                ItemFields(item: $item, start: draft.date, currency: draft.currency, showToggle: draft.items.count > 1)
-            }
-            if editing == nil {
-                Button("Add another product", systemImage: "plus") { draft.items.append(ItemDraft()) }
-            }
+            if draft.trackItems { products }
         }
+        .onAppear(perform: checkSaved)
+        .onChange(of: [draft.store, "\(draft.date)", "\(draft.expense.total ?? 0)"]) { checkSaved() }
         .navigationTitle(editing == nil ? (draft.scanned ? "Check details" : "New item") : "Edit item")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -53,6 +70,32 @@ struct ReviewView: View {
         }
         .sheet(isPresented: $showPro) { ProView() }
         .sheet(item: $photo) { PhotoViewer(images: $0.images) }
+    }
+
+    /// Saving a receipt twice would count the expense twice.
+    private func checkSaved() {
+        guard editing == nil, let total = draft.expense.total, !draft.store.isEmpty else { looksSaved = false; return }
+        let saved = (try? context.fetch(FetchDescriptor<Receipt>())) ?? []
+        looksSaved = saved.contains {
+            $0.total == total && Calendar.current.isDate($0.purchaseDate, inSameDayAs: draft.date) && $0.store.caseInsensitiveCompare(draft.store) == .orderedSame
+        }
+    }
+
+    @ViewBuilder
+    private var products: some View {
+            Section {
+                TermPicker(title: "Return window", term: $draft.returnTerm, source: $draft.returnSource, start: draft.date,
+                           presets: [.days(14), .days(30), .days(60), .days(90)])
+            } footer: {
+                if draft.noReturns { Text("This receipt appears to say that returns aren't accepted.") }
+            }
+            ForEach($draft.items) { $item in
+                ItemFields(item: $item, start: draft.date, currency: draft.currency, showToggle: draft.items.count > 1,
+                           showEquipment: draft.expense.isBusiness)
+            }
+            if editing == nil {
+                Button("Add another product", systemImage: "plus") { draft.items.append(ItemDraft()) }
+            }
     }
 
     @ViewBuilder
@@ -73,11 +116,11 @@ struct ReviewView: View {
                     Text("Anything not printed is left blank for you to fill in.").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            if draft.termsNeedCheck {
+            if draft.trackItems, draft.termsNeedCheck {
                 Label("Check the return and warranty terms. The wording was unclear, or listed more than one length and the shortest was used.", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundStyle(Color.soon)
             }
-            if draft.warrantyIsShared {
+            if draft.trackItems, draft.warrantyIsShared {
                 Label("The printed warranty was added to every product. Clear it on any it doesn't cover.", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundStyle(Color.soon)
             }
@@ -105,6 +148,7 @@ private struct ItemFields: View {
     let start: Date
     let currency: String
     let showToggle: Bool
+    var showEquipment = false
 
     var body: some View {
         Section {
@@ -119,6 +163,7 @@ private struct ItemFields: View {
                 TextField("Price", value: $item.price, format: .currency(code: currency)).keyboardType(.decimalPad)
                 TermPicker(title: "Warranty", term: $item.warranty, source: $item.warrantySource, start: start,
                            presets: [.days(90), .months(12), .months(24), .months(36), .months(60)])
+                if showEquipment { Toggle("Business equipment", isOn: $item.isEquipment) }
                 DisclosureGroup("Brand, serial number and notes") {
                     TextField("Brand", text: $item.brand)
                     TextField("Model number", text: $item.modelNumber).autocorrectionDisabled()

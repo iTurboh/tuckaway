@@ -1,18 +1,21 @@
 import Observation
 import StoreKit
 
-/// The Pro upgrade, sold through the App Store.
+/// The Pro and Business upgrades, sold through the App Store.
 @MainActor
 @Observable
 final class ProStore {
     static let shared = ProStore()
 
     /// These must match the product IDs created in App Store Connect.
-    static let productIDs = ["tuckaway.pro.yearly", "tuckaway.pro.monthly", "tuckaway.pro.lifetime"]
+    static let businessIDs = ["tuckaway.business.yearly", "tuckaway.business.monthly"]
+    static let productIDs = ["tuckaway.pro.yearly", "tuckaway.pro.monthly", "tuckaway.pro.lifetime"] + businessIDs
     static let freeItemLimit = 10
     static let freeSubscriptionLimit = 5
 
+    /// True for either plan, because Business includes everything in Pro.
     private(set) var isPro = false
+    private(set) var isBusiness = false
     private(set) var products: [Product] = []
     private(set) var isLoading = false
     var message: String?
@@ -53,15 +56,16 @@ final class ProStore {
     func refresh() async {
         #if DEBUG
         if ProcessInfo.processInfo.environment["TUCKAWAY_FREE"] != nil { return }
-        if ProcessInfo.processInfo.environment["TUCKAWAY_PRO"] != nil { isPro = true; return }
+        if ProcessInfo.processInfo.environment["TUCKAWAY_PRO"] != nil { isPro = true; isBusiness = true; return }
         #endif
-        if Self.isSideloadBuild { isPro = true; return }
-        var owned = false
+        if Self.isSideloadBuild { isPro = true; isBusiness = true; return }
+        var owned: Set<String> = []
         for await entitlement in StoreKit.Transaction.currentEntitlements {
             if case .verified(let transaction) = entitlement,
-               Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil { owned = true }
+               Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil { owned.insert(transaction.productID) }
         }
-        isPro = owned
+        isPro = !owned.isEmpty
+        isBusiness = !owned.isDisjoint(with: Self.businessIDs)
     }
 
     func loadProducts() async {

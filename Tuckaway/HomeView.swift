@@ -2,13 +2,20 @@ import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    @Query private var items: [OwnedItem]
-    @Query private var subscriptions: [TrackedSubscription]
+    @Query private var allItems: [OwnedItem]
+    @Query private var allSubscriptions: [TrackedSubscription]
+    @Query private var receipts: [Receipt]
+    @AppStorage(Space.businessOnKey) private var businessOn = false
+    @AppStorage(Space.currentKey) private var spaceRaw = ""
     @State private var addingReceipt = false
     @State private var addingSubscription = false
 
+    private var space: Space { businessOn ? Space(rawValue: spaceRaw) ?? .everything : .everything }
+    private var items: [OwnedItem] { allItems.filter { space.shows(isBusiness: $0.isBusiness) } }
+    private var subscriptions: [TrackedSubscription] { allSubscriptions.filter { space.shows(isBusiness: $0.isBusiness) } }
+
     private var covered: [OwnedItem] {
-        items.filter { item in item.warrantyEnds.map { DeadlineMath.daysLeft(until: $0) >= 0 } ?? false }
+        items.filter { item in item.retiredOn == nil && item.warrantyEnds.map { DeadlineMath.daysLeft(until: $0) >= 0 } ?? false }
     }
 
     /// What covered items cost, in the currency used most. Mixed currencies can't be added up.
@@ -63,10 +70,10 @@ struct HomeView: View {
             }
             .listSectionSpacing(18)
             .navigationTitle("Home")
-            .navigationDestination(for: OwnedItem.self) { ItemDetailView(item: $0) }
-            .navigationDestination(for: TrackedSubscription.self) { SubscriptionDetailView(subscription: $0) }
-            .sheet(isPresented: $addingReceipt) { AddReceiptView(existing: items.count) }
-            .sheet(isPresented: $addingSubscription) { AddSubscriptionView(existing: subscriptions) }
+            .appPages()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { SpaceMenu() } }
+            .sheet(isPresented: $addingReceipt) { AddReceiptView(existing: allItems.count) }
+            .sheet(isPresented: $addingSubscription) { AddSubscriptionView(existing: allSubscriptions) }
         }
     }
 
@@ -79,6 +86,12 @@ struct HomeView: View {
             DashedLine()
             line("Under warranty", detail: covered.isEmpty ? "None yet" : "\(covered.count) \(covered.count == 1 ? "item" : "items")",
                  value: coveredValue ?? "–", unit: coveredValue == nil ? "" : "paid")
+            if businessOn, space != .personal {
+                let month = ExpensePeriod(.month, containing: Date())
+                let spent = receipts.filter { $0.isBusiness && month.contains($0.purchaseDate) }
+                DashedLine()
+                line("Business expenses", detail: "\(spent.count) \(spent.count == 1 ? "receipt" : "receipts")", value: Receipt.totalText(spent), unit: "this month")
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 20)

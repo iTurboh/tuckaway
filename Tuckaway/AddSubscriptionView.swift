@@ -17,6 +17,7 @@ struct SubscriptionDraft: Identifiable {
     var website = ""
     var paidWith = ""
     var notes = ""
+    var isBusiness = Space.current == .business
     /// Whether its details are showing on the import screen.
     var isOpen = false
     /// What to look at before saving, if anything was assumed.
@@ -54,6 +55,7 @@ struct SubscriptionDraft: Identifiable {
         website = entry.website
         paidWith = entry.paidWith
         notes = entry.notes
+        isBusiness = entry.isBusiness
     }
 
     var summary: String {
@@ -79,6 +81,7 @@ struct SubscriptionDraft: Identifiable {
         entry.website = website
         entry.paidWith = paidWith
         entry.notes = notes
+        entry.isBusiness = isBusiness
     }
 }
 
@@ -280,6 +283,12 @@ struct SubscriptionEditor: View {
 struct SubscriptionFields: View {
     @Binding var draft: SubscriptionDraft
     let compact: Bool
+    @AppStorage(Space.businessOnKey) private var businessOn = false
+
+    init(draft: Binding<SubscriptionDraft>, compact: Bool) {
+        _draft = draft
+        self.compact = compact
+    }
 
     private var suggestions: [KnownService] {
         let typed = draft.name.trimmingCharacters(in: .whitespaces)
@@ -319,6 +328,7 @@ struct SubscriptionFields: View {
         } else {
             DatePicker("Usable until", selection: Binding(get: { draft.endsOn ?? Date() }, set: { draft.endsOn = $0 }), displayedComponents: .date)
         }
+        if businessOn { Toggle("Business", isOn: $draft.isBusiness) }
         Picker("Category", selection: $draft.category) {
             ForEach(SubscriptionCategory.allCases) { Text($0.label).tag($0) }
         }

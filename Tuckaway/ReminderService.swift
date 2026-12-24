@@ -94,6 +94,11 @@ enum ReminderService {
                   let date = calendar.date(bySettingHour: settings.integer(forKey: hourKey), minute: 0, second: 0, of: day) else { return }
             planned.append(Planned(id: "\(item.id)-\(kind)-\(daysBefore)", date: date, title: title, body: body))
         }
+        guard item.retiredOn == nil else { return [] }
+        if let due = item.nextService {
+            add("service", due, daysBefore: 7, title: "Service coming up", body: "\(item.name) is due for service on \(due.formatted(date: .abbreviated, time: .omitted)).")
+            add("service", due, daysBefore: 0, title: "Service due", body: "\(item.name) is due for service today.")
+        }
         let place = item.store.isEmpty ? "" : " to \(item.store)"
         if let deadline = item.returnBy {
             let lead = settings.integer(forKey: returnLeadKey)

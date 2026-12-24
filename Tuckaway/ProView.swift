@@ -2,35 +2,57 @@ import StoreKit
 import SwiftUI
 
 struct ProView: View {
+    enum Plan: String, CaseIterable { case pro = "Pro", business = "Business" }
+
+    @State var plan = Plan.pro
     @Environment(\.dismiss) private var dismiss
     @State private var buying = false
     private let store = ProStore.shared
+
+    private var owned: Bool { plan == .pro ? store.isPro : store.isBusiness }
+    private var products: [Product] {
+        store.products.filter { ProStore.businessIDs.contains($0.id) == (plan == .business) }
+    }
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Tuckaway Pro").font(.largeTitle.weight(.bold))
-                        Text("The free version scans receipts, sends reminders and holds \(ProStore.freeItemLimit) items and \(ProStore.freeSubscriptionLimit) subscriptions. Pro adds:").foregroundStyle(.secondary)
+                    Picker("Plan", selection: $plan) {
+                        ForEach(Plan.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    Label("Unlimited items and subscriptions", systemImage: "infinity")
-                    Label("Proof of purchase PDFs for claims and returns", systemImage: "doc.richtext")
+                    .pickerStyle(.segmented)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Tuckaway \(plan.rawValue)").font(.largeTitle.weight(.bold))
+                        Text(plan == .pro
+                            ? "The free version scans receipts, sends reminders and holds \(ProStore.freeItemLimit) items and \(ProStore.freeSubscriptionLimit) subscriptions. Pro adds:"
+                            : "For freelancers and solo owners. Everything in Pro, plus:").foregroundStyle(.secondary)
+                    }
+                    if plan == .pro {
+                        Label("Unlimited items and subscriptions", systemImage: "infinity")
+                        Label("Proof of purchase PDFs for claims and returns", systemImage: "doc.richtext")
+                    } else {
+                        Label("Business expenses by category, month and year", systemImage: "chart.bar")
+                        Label("Spreadsheets and receipt photos for your accountant", systemImage: "square.and.arrow.up")
+                        Label("Jobs and clients, with costs to charge back", systemImage: "person.crop.rectangle")
+                        Label("Equipment records and service reminders", systemImage: "wrench.adjustable")
+                    }
                 }
                 Section {
-                    if store.isPro {
-                        Label("Pro is active", systemImage: "checkmark.circle.fill").foregroundStyle(Color.brand)
-                    } else if store.products.isEmpty {
-                        if store.isLoading {
-                            ProgressView()
-                        } else {
-                            Text("Prices couldn't be loaded. Check your connection.")
-                            Button("Try again") { Task { await store.loadProducts() } }
-                        }
-                    }
-                    if !store.isPro {
-                        ForEach(store.products) { product in
+                    if owned {
+                        Label("\(plan.rawValue) is active", systemImage: "checkmark.circle.fill").foregroundStyle(Color.brand)
+                    } else if store.isLoading {
+                        ProgressView()
+                    } else if products.isEmpty {
+                        Text("Prices couldn't be loaded. Check your connection.")
+                        Button("Try again") { Task { await store.loadProducts() } }
+                    } else {
+                        ForEach(products) { product in
                             Button {
                                 buying = true
                                 Task {
@@ -87,11 +109,12 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Your receipts, photos, product details and subscriptions are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
+                Text("Your receipts, photos, product details, subscriptions, expenses, jobs and clients are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
                 Text("Receipt photos, screenshots and statements are read on the device, using Apple's text recognition and, where available, Apple Intelligence.")
                 Text("When you import subscriptions, only the ones you keep are saved. The screenshot or statement is not.")
+                Text("An accountant export leaves this iPhone only when you share it.")
                 Text("Your iPhone's own backup may include Tuckaway's data, depending on your settings.")
-                Text("Purchases are handled by Apple. Tuckaway only learns whether Pro is active.")
+                Text("Purchases are handled by Apple. Tuckaway only learns which plan is active.")
                 Text("Deleting an item deletes its details. A receipt's photos are deleted with its last item.")
             }
             .padding(20)

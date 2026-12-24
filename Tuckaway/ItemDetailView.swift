@@ -12,6 +12,9 @@ struct ItemDetailView: View {
     @State private var photo: PhotoChoice?
     @State private var pdf: SharedFile?
     @State private var pdfProblem = false
+    @State private var makingExpense = false
+    @State private var showBusiness = false
+    @AppStorage(Space.businessOnKey) private var businessOn = false
 
     private struct SharedFile: Identifiable {
         let id = UUID()
@@ -54,6 +57,18 @@ struct ItemDetailView: View {
                 fact("Serial number", item.serial)
                 if !item.notes.isEmpty { Text(item.notes) }
             }
+            if businessOn, let receipt = item.receipt {
+                Section("Business") {
+                    if receipt.isBusiness {
+                        NavigationLink(value: receipt) { LabeledContent("Expense", value: receipt.amountText) }
+                    } else {
+                        Button("Use as a business expense", systemImage: "briefcase") {
+                            if ProStore.shared.isBusiness { makingExpense = true } else { showBusiness = true }
+                        }
+                    }
+                }
+                if receipt.isBusiness { EquipmentSection(item: item) }
+            }
             if let pages = item.receipt?.orderedPages, !pages.isEmpty {
                 Section("Receipt") {
                     ScrollView(.horizontal) {
@@ -92,13 +107,17 @@ struct ItemDetailView: View {
             NavigationStack { ReviewView(draft: ReceiptDraft(editing: item), editing: item) { editing = false } }
         }
         .sheet(isPresented: $showPro) { ProView() }
+        .sheet(isPresented: $showBusiness) { ProView(plan: .business) }
+        .sheet(isPresented: $makingExpense) {
+            if let receipt = item.receipt { ExpenseEditor(receipt: receipt, startAsBusiness: true) }
+        }
         .sheet(item: $photo) { PhotoViewer(images: $0.images) }
         .sheet(item: $pdf) { ShareSheet(url: $0.url) }
         .alert("The PDF couldn't be made", isPresented: $pdfProblem) { Button("OK", role: .cancel) {} }
         .confirmationDialog("Delete this item?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: delete)
         } message: {
-            Text((item.receipt?.items.count ?? 1) > 1
+            Text(item.isBusiness ? "The business expense and its receipt are kept. This can't be undone." : (item.receipt?.items.count ?? 1) > 1
                 ? "Other items from this receipt keep its photos. This can't be undone."
                 : "Its receipt photos are deleted too. This can't be undone.")
         }
@@ -146,7 +165,7 @@ struct ItemDetailView: View {
 
     private func delete() {
         dismiss()
-        if let receipt = item.receipt, receipt.items.count <= 1 { context.delete(receipt) } else { context.delete(item) }
+        if let receipt = item.receipt, receipt.items.count <= 1, !receipt.isBusiness { context.delete(receipt) } else { context.delete(item) }
         try? context.save()
         ReminderService.sync()
     }

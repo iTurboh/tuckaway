@@ -23,14 +23,17 @@ jobs:
 
       - name: Logic checks
         run: |
-          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift LogicTests/main.swift -o /tmp/logic
+          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift Tuckaway/Expenses.swift LogicTests/main.swift -o /tmp/logic
           /tmp/logic
 
-      - name: Saved receipts survive the update
+      - name: Saved data survives the update, and the export is right
         run: |
-          xcrun -sdk macosx swiftc Tuckaway/Models.swift Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift \
-            UpgradeTest/main.swift -o /tmp/upgrade
-          /tmp/upgrade
+          SHARED="Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift Tuckaway/Expenses.swift"
+          xcrun -sdk macosx swiftc UpgradeTest/Old/*.swift $SHARED -o /tmp/old
+          xcrun -sdk macosx swiftc UpgradeTest/main.swift Tuckaway/Models.swift Tuckaway/ExpenseExport.swift $SHARED -o /tmp/new
+          mkdir /tmp/upgrade
+          /tmp/old /tmp/upgrade/store.sqlite
+          /tmp/new /tmp/upgrade/store.sqlite
 
       - name: Build for the simulator
         timeout-minutes: 10

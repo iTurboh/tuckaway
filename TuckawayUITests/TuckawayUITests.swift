@@ -110,6 +110,82 @@ final class TuckawayUITests: XCTestCase {
         snap("25-home")
     }
 
+    /// Turns the business side on, saves an expense against a new job, adds equipment and exports.
+    func testBusiness() {
+        app.launchEnvironment["TUCKAWAY_PRO"] = "1"
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        let toggle = app.switches["Use for business"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        let tab = app.tabBars.buttons["Business"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.tap()
+        snap("30-business-empty")
+        app.buttons["Add business receipt"].tap()
+        app.buttons["Use sample receipt"].tap()
+        XCTAssertTrue(app.staticTexts["Compare with your receipt"].waitForExistence(timeout: 90))
+        snap("31-business-review")
+        let newJob = app.buttons["New job"]
+        for _ in 0..<4 where !newJob.isHittable { app.swipeUp() }
+        newJob.tap()
+        let name = app.alerts.textFields["Job name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Studio setup")
+        app.alerts.buttons["Add"].tap()
+        snap("32-business-job")
+        app.buttons["Save"].tap()
+        allowPrompts()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '$285.65'")).firstMatch.waitForExistence(timeout: 10))
+        snap("33-business")
+        for _ in 0..<3 where !app.buttons["Export for an accountant"].isHittable { app.swipeUp() }
+        app.buttons["Export for an accountant"].tap()
+        XCTAssertTrue(app.buttons["Create export"].waitForExistence(timeout: 5))
+        snap("34-export")
+        app.buttons["Create export"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 40))
+        snap("35-export-share")
+    }
+
+    /// A personal item becomes an expense, then equipment with a service date.
+    func testEquipment() {
+        app.launchEnvironment["TUCKAWAY_PRO"] = "1"
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        let toggle = app.switches["Use for business"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        app.tabBars.buttons["Items"].tap()
+        app.buttons["Add a receipt"].tap()
+        app.buttons["Use sample receipt"].tap()
+        XCTAssertTrue(app.staticTexts["Compare with your receipt"].waitForExistence(timeout: 90))
+        app.buttons["Save"].tap()
+        allowPrompts()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS[c] 'headphones'")).firstMatch.tap()
+        let convert = app.buttons["Use as a business expense"]
+        for _ in 0..<4 where !convert.isHittable { app.swipeUp() }
+        convert.tap()
+        XCTAssertTrue(app.navigationBars["Edit expense"].waitForExistence(timeout: 5))
+        snap("40-make-expense")
+        app.buttons["Save"].tap()
+        let list = app.switches["On equipment list"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !list.isHittable { app.swipeUp() }
+        list.switches.firstMatch.exists ? list.switches.firstMatch.tap() : list.tap()
+        XCTAssertTrue(app.buttons["Log a service"].waitForExistence(timeout: 5))
+        snap("41-equipment-item")
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.staticTexts["Coming up"].waitForExistence(timeout: 5))
+        snap("42-home-business")
+        app.tabBars.buttons["Business"].tap()
+        let equipment = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Equipment' AND NOT label CONTAINS '$'")).firstMatch
+        for _ in 0..<3 where !equipment.isHittable { app.swipeUp() }
+        equipment.tap()
+        XCTAssertTrue(app.staticTexts["In use"].waitForExistence(timeout: 5))
+        snap("43-equipment")
+    }
+
     /// The free version offers Pro instead of exporting.
     func testExportNeedsPro() {
         app.launchEnvironment["TUCKAWAY_FREE"] = "1"

@@ -147,5 +147,41 @@ check("trial", list, [ParsedSubscription(name: "Focus Timer", price: money("39.9
 check("a shop receipt has none", subs.parse(electronics), [])
 check("no part-word matches", KnownService.find(in: "CANVAS SHOES")?.name, nil)
 
+// Tax and payment
+check("tax", us.parse(electronics).tax, money("21.16"))
+check("card", us.parse(electronics).paidWith, "Visa 4417")
+check("tax rate is not tax", us.parse(["TAX 8.25%  2.14"]).tax, money("2.14"))
+check("rate alone", us.parse(["TAX 8.25%"]).tax, nil)
+check("state and city tax add up", us.parse(["STATE TAX 4.00", "CITY TAX 1.50"]).tax, money("5.50"))
+check("a printed total tax wins", us.parse(["STATE TAX 4.00", "CITY TAX 1.50", "TOTAL TAX 5.50"]).tax, money("5.50"))
+check("total including VAT is not tax", uk.parse(["TOTAL INCL VAT 12.00"]).tax, nil)
+check("tax ID", us.parse(["TAX ID 12-3456789 10.00"]).tax, nil)
+check("card amount is not a card number", us.parse(["VISA 1285.65"]).paidWith, "")
+check("cash", us.parse(["CASH  20.00", "CHANGE 1.20"]).paidWith, "Cash")
+check("cash back is not cash", us.parse(["CASH BACK 20.00"]).paidWith, "")
+
+// Expense categories
+check("meals", ExpenseCategory.guess(store: "Luigi's Pizza", items: []), .meals)
+check("fuel", ExpenseCategory.guess(store: "Shell", items: []), .car)
+check("office", ExpenseCategory.guess(store: "Office Depot", items: []), .office)
+check("equipment by the main product", ExpenseCategory.guess(store: "Northside Electronics", items: [(.other, money("5")), (.electronics, money("249"))]), .equipment)
+check("unknown is left to the person", ExpenseCategory.guess(store: "Smith Trading", items: [(.other, nil)]), nil)
+check("part of a word doesn't count", ExpenseCategory.guess(store: "Barnes Books", items: []), nil)
+
+// Periods
+let december = ExpensePeriod(.month, containing: day(2026, 12, 24), calendar: calendar)
+check("last day is in", december.contains(day(2026, 12, 31).addingTimeInterval(86000)), true)
+check("next month is out", december.contains(day(2027, 1, 1)), false)
+check("month forward", december.moved(by: 1, calendar: calendar).start, day(2027, 1, 1))
+check("year back", ExpensePeriod(.year, containing: day(2026, 6, 1), calendar: calendar).moved(by: -1, calendar: calendar).start, day(2025, 1, 1))
+
+// Money and spreadsheets
+let sums = Money.totals([("USD", money("0.10")), ("USD", money("0.20")), ("EUR", money("5"))])
+check("currencies stay apart", sums.map(\.currency), ["EUR", "USD"])
+check("cents are exact", sums.map(\.amount), [money("5"), money("0.30")])
+check("spreadsheet", CSV.make([[.text("Store"), .text("Paid")], [.text("Bob's \"Best\", Inc"), .number(money("12.50"))], [.date(day(2026, 12, 3)), .number(nil)]], calendar: calendar),
+      "\u{FEFF}Store,Paid\r\n\"Bob's \"\"Best\"\", Inc\",12.5\r\n2026-12-03,\r\n")
+check("no formulas from receipts", CSV.make([[.text("=1+1")]], calendar: calendar), "\u{FEFF}'=1+1\r\n")
+
 print(failures == 0 ? "All logic checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

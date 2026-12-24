@@ -14,12 +14,18 @@ struct Upcoming: Identifiable {
     var detail: String
     var days: Int
     var soonWithin: Int
+    /// A missed service still needs doing. A closed return window doesn't.
+    var staysWhenLate = false
 
-    var color: Color { Urgency.color(days, soonWithin: soonWithin) }
+    var color: Color { days < 0 ? .urgent : Urgency.color(days, soonWithin: soonWithin) }
 
     static func all(items: [OwnedItem], subscriptions: [TrackedSubscription]) -> [Upcoming] {
         var found: [Upcoming] = []
-        for item in items {
+        for item in items where item.retiredOn == nil {
+            if let date = item.nextService {
+                found.append(Upcoming(id: "\(item.id)v", subject: .item(item), date: date, title: item.name, detail: "Service due",
+                                      days: DeadlineMath.daysLeft(until: date), soonWithin: 14, staysWhenLate: true))
+            }
             if let date = item.returnBy {
                 found.append(Upcoming(id: "\(item.id)r", subject: .item(item), date: date, title: item.name, detail: "Return window closes",
                                       days: DeadlineMath.daysLeft(until: date), soonWithin: Urgency.returnSoon))
@@ -37,7 +43,7 @@ struct Upcoming: Identifiable {
             found.append(Upcoming(id: "\(subscription.id)s", subject: .subscription(subscription), date: date, title: subscription.name, detail: detail,
                                   days: DeadlineMath.daysLeft(until: date), soonWithin: 7))
         }
-        return found.filter { $0.days >= 0 }.sorted { $0.date < $1.date }
+        return found.filter { $0.days >= 0 || $0.staysWhenLate }.sorted { $0.date < $1.date }
     }
 }
 
@@ -65,6 +71,7 @@ struct UpcomingRow: View {
 
     private var short: String {
         switch entry.days {
+        case ..<0: return "Overdue"
         case 0: return "Today"
         case 1: return "Tomorrow"
         case ..<90: return "\(entry.days) days"
