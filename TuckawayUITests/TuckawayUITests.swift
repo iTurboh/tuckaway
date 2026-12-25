@@ -229,7 +229,7 @@ final class TuckawayUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Add to history"].waitForExistence(timeout: 5))
         type("New oil", into: "Notes")
         app.navigationBars["Add to history"].buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New oil'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New oil'")).firstMatch.waitForExistence(timeout: 15))
         snap("60-vehicle")
         app.tabBars.buttons["Settings"].tap()
         let toggle = app.switches["Use for business"].firstMatch
@@ -299,7 +299,12 @@ final class TuckawayUITests: XCTestCase {
         let box = app.textViews.matching(match).firstMatch
         let target = field.waitForExistence(timeout: 4) ? field : box
         XCTAssertTrue(target.waitForExistence(timeout: 4), "No field \(label)")
-        target.tap()
+        // On a slow machine the first tap can land while the keyboard is still moving.
+        for _ in 0..<4 {
+            target.tap()
+            Thread.sleep(forTimeInterval: 1)
+            if target.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
+        }
         target.typeText(text)
     }
 

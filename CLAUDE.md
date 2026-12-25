@@ -23,7 +23,7 @@ aiming for the App Store with a paid plan.
    Put every rule that can be tested without a screen there. It is quick and has not been flaky.
 3. The test workflow runs on request, once per batch of changes, not once per change. Its groups run side by side.
 4. When a group fails, look at its `99-failed-…` screenshot before changing code. Rerun only failed groups:
-   `gh run rerun RUN --failed`.
+   `gh run rerun RUN --failed`, or start the workflow with `only` set to one group after changing the code.
 5. "Timed out while evaluating UI query" and "failed to initialize for UI testing" are the slow machine, not the app.
    If a test finds the wrong element, check whether the wording would confuse a person too.
 6. `macos-26` machines were often unavailable in December 2026, so the workflows use `macos-26-intel`.

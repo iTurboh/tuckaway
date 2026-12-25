@@ -6,6 +6,9 @@ on:
       machine:
         description: macos-26 is faster, but often has no machine free.
         default: macos-26-intel
+      only:
+        description: One group to run, such as driving. Leave empty for all.
+        default: ''
 
 concurrency:
   group: test
@@ -37,8 +40,10 @@ jobs:
             tests: testBusiness testBackup
     steps:
       - uses: actions/checkout@v4
+        if: inputs.only == '' || inputs.only == matrix.group
 
       - name: Build for the simulator
+        if: inputs.only == '' || inputs.only == matrix.group
         timeout-minutes: 10
         run: |
           xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -sdk iphonesimulator \
@@ -48,6 +53,7 @@ jobs:
           grep -E "warning:" /tmp/build.log | sort -u | head -20
 
       - name: Tap through the app
+        if: inputs.only == '' || inputs.only == matrix.group
         env:
           TESTS: ${{ matrix.tests }}
         run: |
