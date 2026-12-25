@@ -134,11 +134,17 @@ final class RecallStore {
 
     func matches(for items: [OwnedItem]) -> [Match] {
         guard isOn, !recalls.isEmpty else { return [] }
-        return items.filter { !$0.isReturned && $0.retiredOn == nil }.flatMap { item in
-            (answers[Product(item)] ?? []).map { Match(item: item, recall: $0.0, strength: $0.1) }
+        var found: [Match] = []
+        for item in items where !item.isReturned && item.retiredOn == nil {
+            for (recall, strength) in answers[Product(item)] ?? [] {
+                let match = Match(item: item, recall: recall, strength: strength)
+                if !hidden.contains(match.id) { found.append(match) }
+            }
         }
-        .filter { !hidden.contains($0.id) }
-        .sorted { $0.strength == $1.strength ? $0.recall.date > $1.recall.date : $0.strength > $1.strength }
+        return found.sorted { (first: Match, second: Match) -> Bool in
+            if first.strength != second.strength { return first.strength > second.strength }
+            return first.recall.date > second.recall.date
+        }
     }
 
     func hide(_ match: Match) {
