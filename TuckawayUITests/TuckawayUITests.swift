@@ -16,7 +16,7 @@ final class TuckawayUITests: XCTestCase {
 
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
-            snap("99-failed")
+            snap("99-failed-" + (name.split(separator: " ").last.map { String($0.dropLast()) } ?? ""))
             print("SCREEN", app.debugDescription)
         }
     }
@@ -143,6 +143,20 @@ final class TuckawayUITests: XCTestCase {
         app.buttons["Export for an accountant"].tap()
         XCTAssertTrue(app.buttons["Create export"].waitForExistence(timeout: 5))
         snap("34-export")
+        // Every list on this tab has to open what is tapped in it.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Jobs and clients'")).firstMatch.tap()
+        open("Studio setup", expecting: "To charge the client", kind: app.staticTexts)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        let all = app.buttons["See all 1"]
+        for _ in 0..<3 where !(all.exists && all.isHittable) { app.swipeUp() }
+        all.tap()
+        open("Northside", expecting: "What it was for", kind: nil)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Export for an accountant"].tap()
+        XCTAssertTrue(app.buttons["Create export"].waitForExistence(timeout: 5))
         app.buttons["Create export"].tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 40))
         snap("35-export-share")
@@ -198,6 +212,7 @@ final class TuckawayUITests: XCTestCase {
         equipment.tap()
         XCTAssertTrue(app.staticTexts["In use"].waitForExistence(timeout: 5))
         snap("43-equipment")
+        open("headphones", expecting: "On equipment list", kind: app.switches)
     }
 
     /// A vehicle with a service, then a business trip.
@@ -209,7 +224,7 @@ final class TuckawayUITests: XCTestCase {
         type("Blue van", into: "Name, such as Blue Civic")
         app.buttons["Save"].tap()
         allowPrompts()
-        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Blue van'")).firstMatch.tap()
+        open("Blue van", expecting: "All time", kind: app.staticTexts)
         app.buttons["Add to history"].tap()
         XCTAssertTrue(app.navigationBars["Add to history"].waitForExistence(timeout: 5))
         type("New oil", into: "Notes")
@@ -249,7 +264,7 @@ final class TuckawayUITests: XCTestCase {
         let toggle = app.switches["Check for recalls"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
-        XCTAssertTrue(app.buttons["Read the notice"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Read the notice"].waitForExistence(timeout: 30))
         snap("63-recalls")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS '1 recall notice'")).firstMatch.waitForExistence(timeout: 5))
@@ -264,6 +279,18 @@ final class TuckawayUITests: XCTestCase {
         snap("65-claim")
         app.buttons["Share"].tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20))
+    }
+
+    /// Taps a row in a list and checks that its page is really on top. Without a kind, any expense page will do.
+    private func open(_ row: String, expecting label: String, kind: XCUIElementQuery?) {
+        let target = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", row)).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "No row \(row)")
+        target.tap()
+        if let kind {
+            XCTAssertTrue(kind.containing(NSPredicate(format: "label CONTAINS %@", label)).firstMatch.waitForExistence(timeout: 8), "\(row) didn't open")
+        } else {
+            XCTAssertTrue(app.navigationBars["Expense"].waitForExistence(timeout: 8), "\(row) didn't open")
+        }
     }
 
     private func type(_ text: String, into label: String) {

@@ -43,7 +43,7 @@ struct ItemDetailView: View {
                 }
             }
             if RecallStore.shared.isOn, !RecallStore.shared.matches(for: [item]).isEmpty {
-                NavigationLink { RecallsView() } label: {
+                NavigationLink(value: Page.recalls) {
                     Label("There's a recall notice to check", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.urgent)
                 }
             }

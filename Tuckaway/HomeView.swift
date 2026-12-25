@@ -56,7 +56,7 @@ struct HomeView: View {
                 .listRowBackground(Color.clear)
                 let recalled = recallsOn ? RecallStore.shared.matches(for: items).count : 0
                 if recalled > 0 {
-                    NavigationLink { RecallsView() } label: {
+                    NavigationLink(value: Page.recalls) {
                         Label("\(recalled) \(recalled == 1 ? "recall notice" : "recall notices") to check", systemImage: "exclamationmark.triangle.fill")
                             .font(.headline).foregroundStyle(Color.urgent)
                     }
@@ -69,7 +69,7 @@ struct HomeView: View {
                     } else {
                         ForEach(upcoming.prefix(6)) { UpcomingLink(entry: $0) }
                         if upcoming.count > 6 {
-                            NavigationLink("See all \(upcoming.count)") { DeadlinesView() }
+                            NavigationLink("See all \(upcoming.count)", value: Page.comingUp)
                                 .foregroundStyle(Color.brand)
                         }
                     }
@@ -77,8 +77,8 @@ struct HomeView: View {
                     Text("Coming up").font(.title3.weight(.bold)).foregroundStyle(Color.primary).textCase(nil)
                 }
                 Section {
-                    NavigationLink { VehiclesView() } label: { Label("Vehicles", systemImage: "car") }
-                    NavigationLink { RecallsView() } label: { Label("Recalls", systemImage: "exclamationmark.shield") }
+                    NavigationLink(value: Page.vehicles) { Label("Vehicles", systemImage: "car") }
+                    NavigationLink(value: Page.recalls) { Label("Recalls", systemImage: "exclamationmark.shield") }
                 }
             }
             .listSectionSpacing(18)

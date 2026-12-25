@@ -127,7 +127,7 @@ struct JobDetailView: View {
                 ForEach(expenses) { receipt in NavigationLink(value: receipt) { ExpenseRow(receipt: receipt) } }
             }
             Section {
-                if !expenses.isEmpty || !job.trips.isEmpty { NavigationLink { ExportView(job: job) } label: { Label("Export this job", systemImage: "square.and.arrow.up") } }
+                if !expenses.isEmpty || !job.trips.isEmpty { NavigationLink(value: Page.export(job)) { Label("Export this job", systemImage: "square.and.arrow.up") } }
                 Button(job.isClosed ? "Reopen job" : "Close job", systemImage: job.isClosed ? "arrow.uturn.backward" : "checkmark.circle") {
                     job.isClosed.toggle()
                     context.saveOrReport()

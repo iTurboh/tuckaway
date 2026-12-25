@@ -110,7 +110,7 @@ enum ExpenseCategory: String, CaseIterable, Identifiable {
 }
 
 /// A calendar month or year of expenses.
-struct ExpensePeriod: Equatable {
+struct ExpensePeriod: Hashable {
     enum Unit: String, CaseIterable { case month, year }
 
     var unit: Unit

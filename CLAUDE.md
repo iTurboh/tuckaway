@@ -22,11 +22,15 @@ aiming for the App Store with a paid plan.
 2. The build workflow runs on every push (about 5 minutes): dates, money, storage upgrade, export and backup.
    Put every rule that can be tested without a screen there. It is quick and has not been flaky.
 3. The test workflow runs on request, once per batch of changes, not once per change. Its groups run side by side.
-4. When a group fails, look at its `99-failed` screenshot before changing code. Rerun only failed groups:
+4. When a group fails, look at its `99-failed-…` screenshot before changing code. Rerun only failed groups:
    `gh run rerun RUN --failed`.
 5. "Timed out while evaluating UI query" and "failed to initialize for UI testing" are the slow machine, not the app.
    If a test finds the wrong element, check whether the wording would confuse a person too.
 6. `macos-26` machines were often unavailable in December 2026, so the workflows use `macos-26-intel`.
+
+## Navigation
+- Inside a tab, every link uses `NavigationLink(value:)` with a model or a `Page`. Mixing in links that hold their page
+  directly made the next page open underneath (versions 1.2 and 1.3). Tests must open a row, not just reach its list.
 
 ## Yearly
 - Add new US mileage rates to `Mileage.swift` and the wording in `RateEditor`. The 2027 rate wasn't out on December 25, 2026.

@@ -1,6 +1,35 @@
 import SwiftData
 import SwiftUI
 
+/// Lists and tools that open inside a tab. Every link in a tab must use a value such as these.
+/// Mixing in links that hold their page directly makes the next page open underneath.
+enum Page: Hashable {
+    case comingUp, vehicles, recalls, mileage, jobs, equipment
+    case export(Job?)
+    case expenses(ExpenseFilter)
+}
+
+enum ExpenseFilter: Hashable {
+    case all, incomplete
+    case category(ExpenseCategory?, ExpensePeriod)
+
+    var title: String {
+        switch self {
+        case .all: return "Expenses"
+        case .incomplete: return "Needs details"
+        case .category(let category, _): return category?.label ?? "No category"
+        }
+    }
+
+    func includes(_ receipt: Receipt) -> Bool {
+        switch self {
+        case .all: return true
+        case .incomplete: return !receipt.missing.isEmpty
+        case .category(let category, let period): return receipt.expenseCategory == category && period.contains(receipt.purchaseDate)
+        }
+    }
+}
+
 extension View {
     /// The pages any tab can open.
     func appPages() -> some View {
@@ -9,6 +38,18 @@ extension View {
             .navigationDestination(for: Receipt.self) { ExpenseDetailView(receipt: $0) }
             .navigationDestination(for: Job.self) { JobDetailView(job: $0) }
             .navigationDestination(for: Vehicle.self) { VehicleDetailView(vehicle: $0) }
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .comingUp: DeadlinesView()
+                case .vehicles: VehiclesView()
+                case .recalls: RecallsView()
+                case .mileage: MileageView()
+                case .jobs: JobsView()
+                case .equipment: EquipmentView()
+                case .export(let job): ExportView(job: job)
+                case .expenses(let filter): ExpenseListView(filter: filter)
+                }
+            }
     }
 }
 
@@ -56,16 +97,14 @@ struct BusinessView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 if incomplete > 0 {
-                    NavigationLink {
-                        ExpenseListView(title: "Needs details") { !$0.missing.isEmpty }
-                    } label: {
+                    NavigationLink(value: Page.expenses(.incomplete)) {
                         Label("\(incomplete) \(incomplete == 1 ? "receipt needs" : "receipts need") details", systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.soon)
                     }
                 }
                 if !shown.isEmpty { categories(shown) }
                 Section {
-                    NavigationLink { MileageView() } label: {
+                    NavigationLink(value: Page.mileage) {
                         HStack {
                             Label("Mileage", systemImage: "road.lanes")
                             Spacer()
@@ -73,9 +112,9 @@ struct BusinessView: View {
                             if !driven.isEmpty { Text(Trip.distanceText(driven)).foregroundStyle(.secondary) }
                         }
                     }
-                    NavigationLink { JobsView() } label: { link("Jobs and clients", "person.crop.rectangle", count: jobs.filter { !$0.isClosed }.count) }
-                    NavigationLink { EquipmentView() } label: { link("Equipment list", "wrench.adjustable", count: items.filter { $0.isEquipment && $0.isBusiness && $0.retiredOn == nil }.count) }
-                    NavigationLink { ExportView() } label: { Label("Export for an accountant", systemImage: "square.and.arrow.up") }
+                    NavigationLink(value: Page.jobs) { link("Jobs and clients", "person.crop.rectangle", count: jobs.filter { !$0.isClosed }.count) }
+                    NavigationLink(value: Page.equipment) { link("Equipment list", "wrench.adjustable", count: items.filter { $0.isEquipment && $0.isBusiness && $0.retiredOn == nil }.count) }
+                    NavigationLink(value: Page.export(nil)) { Label("Export for an accountant", systemImage: "square.and.arrow.up") }
                 } footer: {
                     let yearly = TrackedSubscription.yearlyTotals(subscriptions.filter(\.isBusiness))
                     if !yearly.isEmpty {
@@ -88,7 +127,7 @@ struct BusinessView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(shown.prefix(5)) { receipt in NavigationLink(value: receipt) { ExpenseRow(receipt: receipt) } }
-                        NavigationLink("See all \(business.count)") { ExpenseListView(title: "Expenses") { _ in true } }
+                        NavigationLink("See all \(business.count)", value: Page.expenses(.all))
                             .foregroundStyle(Color.brand)
                     }
                 } header: {
@@ -154,9 +193,7 @@ struct BusinessView: View {
         let window = period
         return Section("By category") {
             ForEach(groups.sorted { share($0.receipts) > share($1.receipts) }, id: \.category) { group in
-                NavigationLink {
-                    ExpenseListView(title: group.category?.label ?? "No category") { $0.expenseCategory == group.category && window.contains($0.purchaseDate) }
-                } label: {
+                NavigationLink(value: Page.expenses(.category(group.category, window))) {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
                             Text(group.category?.label ?? "No category").foregroundStyle(group.category == nil ? Color.soon : .primary)
@@ -210,19 +247,15 @@ struct ExpenseRow: View {
 }
 
 struct ExpenseListView: View {
-    private let title: String
-    private let include: (Receipt) -> Bool
+    private let filter: ExpenseFilter
     @Query(sort: \Receipt.purchaseDate, order: .reverse) private var all: [Receipt]
     @State private var query = ""
 
-    init(title: String, include: @escaping (Receipt) -> Bool) {
-        self.title = title
-        self.include = include
-    }
+    init(filter: ExpenseFilter) { self.filter = filter }
 
     private var shown: [Receipt] {
         all.filter { receipt in
-            guard receipt.isBusiness, include(receipt) else { return false }
+            guard receipt.isBusiness, filter.includes(receipt) else { return false }
             let text = [receipt.store, receipt.purpose, receipt.expenseCategory?.label ?? "", receipt.job?.name ?? "", receipt.job?.client ?? "", receipt.text].joined(separator: " ")
             return query.split(separator: " ").allSatisfy { text.localizedCaseInsensitiveContains($0) }
         }
@@ -243,7 +276,7 @@ struct ExpenseListView: View {
                 if query.isEmpty { ContentUnavailableView("All done", systemImage: "checkmark.circle") } else { ContentUnavailableView.search(text: query) }
             }
         }
-        .navigationTitle(title)
+        .navigationTitle(filter.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
