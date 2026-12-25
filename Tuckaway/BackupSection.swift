@@ -81,9 +81,9 @@ struct BackupSection: View {
                 defer { if allowed { url.stopAccessingSecurityScopedResource() } }
                 do {
                     let result = try Backup.restore(from: url, into: ModelContext(AppData.container))
-                    let added = result.receipts + result.subscriptions + result.jobs
+                    let added = result.receipts + result.subscriptions + result.jobs + result.vehicles + result.trips
                     guard added > 0 else { return "Everything in that backup is already here." }
-                    let parts = [(result.receipts, "receipt"), (result.subscriptions, "subscription"), (result.jobs, "job")]
+                    let parts = [(result.receipts, "receipt"), (result.subscriptions, "subscription"), (result.jobs, "job"), (result.vehicles, "vehicle"), (result.trips, "trip")]
                         .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
                     return "Added \(parts.formatted(.list(type: .and)))." + (result.skipped > 0 ? " The rest was already here." : "")
                 } catch {

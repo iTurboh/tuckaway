@@ -17,17 +17,27 @@ jobs:
 
       - name: Logic checks
         run: |
-          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift Tuckaway/Expenses.swift LogicTests/main.swift -o /tmp/logic
+          swiftc Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/ReceiptMerge.swift Tuckaway/Billing.swift Tuckaway/SubscriptionParser.swift Tuckaway/Expenses.swift Tuckaway/Mileage.swift Tuckaway/Recalls.swift Tuckaway/ClaimLetter.swift LogicTests/main.swift -o /tmp/logic
           /tmp/logic
 
       - name: Saved data survives the update, and the export is right
         run: |
-          SHARED="Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift Tuckaway/Expenses.swift"
-          xcrun -sdk macosx swiftc UpgradeTest/Old/*.swift $SHARED -o /tmp/old
+          SHARED="Tuckaway/CoverTerm.swift Tuckaway/ReceiptParser.swift Tuckaway/Billing.swift Tuckaway/Expenses.swift Tuckaway/Mileage.swift"
           xcrun -sdk macosx swiftc UpgradeTest/main.swift Tuckaway/Models.swift Tuckaway/ExpenseExport.swift Tuckaway/Backup.swift $SHARED -o /tmp/new
-          mkdir /tmp/upgrade
-          /tmp/old /tmp/upgrade/store.sqlite
-          /tmp/new /tmp/upgrade/store.sqlite
+          for V in Old Old13; do
+            echo "Upgrading from $V"
+            xcrun -sdk macosx swiftc UpgradeTest/$V/*.swift $SHARED -o /tmp/before
+            mkdir /tmp/$V
+            /tmp/before /tmp/$V/store.sqlite
+            /tmp/new /tmp/$V/store.sqlite
+          done
+
+      - name: The official recall list still reads
+        continue-on-error: true
+        run: |
+          curl -sf -m 60 "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=$(date -v-60d +%Y-%m-%d)" -o /tmp/recalls.json
+          swiftc Tuckaway/Recalls.swift Tuckaway/ReceiptParser.swift Tuckaway/CoverTerm.swift RecallTest/main.swift -o /tmp/recalls
+          /tmp/recalls /tmp/recalls.json
 
       - name: Build
         run: |

@@ -7,6 +7,8 @@ import VisionKit
 struct AddReceiptView: View {
     let existing: Int
     var forBusiness = Space.current == .business
+    /// Pages opened from another app, read straight away.
+    var incoming: [UIImage] = []
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ReceiptDraft?
@@ -28,6 +30,7 @@ struct AddReceiptView: View {
             }
         }
         .interactiveDismissDisabled(draft != nil || reading)
+        .onAppear { if !incoming.isEmpty, draft == nil, !reading, !isFull { read(incoming) } }
     }
 
     private var sources: some View {

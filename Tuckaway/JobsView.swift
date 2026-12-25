@@ -119,6 +119,7 @@ struct JobDetailView: View {
             }
             Section {
                 LabeledContent("Spent", value: Receipt.totalText(expenses))
+                if !job.trips.isEmpty { LabeledContent("Driven", value: Trip.distanceText(job.trips)) }
                 LabeledContent("To charge the client", value: Receipt.totalText(job.billable))
             }
             Section("Receipts") {
@@ -126,7 +127,7 @@ struct JobDetailView: View {
                 ForEach(expenses) { receipt in NavigationLink(value: receipt) { ExpenseRow(receipt: receipt) } }
             }
             Section {
-                if !expenses.isEmpty { NavigationLink { ExportView(job: job) } label: { Label("Export this job", systemImage: "square.and.arrow.up") } }
+                if !expenses.isEmpty || !job.trips.isEmpty { NavigationLink { ExportView(job: job) } label: { Label("Export this job", systemImage: "square.and.arrow.up") } }
                 Button(job.isClosed ? "Reopen job" : "Close job", systemImage: job.isClosed ? "arrow.uturn.backward" : "checkmark.circle") {
                     job.isClosed.toggle()
                     context.saveOrReport()
@@ -146,7 +147,7 @@ struct JobDetailView: View {
                 context.saveOrReport()
             }
         } message: {
-            Text("Its receipts are kept as business expenses, without a job.")
+            Text("Its receipts and trips are kept, without a job.")
         }
     }
 }

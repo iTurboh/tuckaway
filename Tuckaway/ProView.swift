@@ -34,11 +34,13 @@ struct ProView: View {
                             : "For freelancers and solo owners. Everything in Pro, plus:").foregroundStyle(.secondary)
                     }
                     if plan == .pro {
+                        Label("More than one vehicle", systemImage: "car.2")
                         Label("Unlimited items and subscriptions", systemImage: "infinity")
                         Label("Proof of purchase PDFs for claims and returns", systemImage: "doc.richtext")
                     } else {
                         Label("Business expenses by category, month and year", systemImage: "chart.bar")
                         Label("Spreadsheets and receipt photos for your accountant", systemImage: "square.and.arrow.up")
+                        Label("Mileage log with trip purpose and rate", systemImage: "road.lanes")
                         Label("Jobs and clients, with costs to charge back", systemImage: "person.crop.rectangle")
                         Label("Equipment records and service reminders", systemImage: "wrench.adjustable")
                     }
@@ -109,7 +111,8 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Your receipts, photos, product details, subscriptions, expenses, jobs and clients are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
+                Text("Your receipts, photos, product details, subscriptions, expenses, trips, vehicles, jobs and clients are stored on this iPhone. Tuckaway has no account and no server, and doesn't collect or share your data.")
+                Text("If you turn on recall checks, Tuckaway downloads a public list from saferproducts.gov and compares it here. Nothing about your items is sent. Like any website, it sees your internet address.")
                 Text("Receipt photos, screenshots and statements are read on the device, using Apple's text recognition and, where available, Apple Intelligence.")
                 Text("When you import subscriptions, only the ones you keep are saved. The screenshot or statement is not.")
                 Text("An accountant export leaves this iPhone only when you share it.")

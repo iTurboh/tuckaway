@@ -200,6 +200,82 @@ final class TuckawayUITests: XCTestCase {
         snap("43-equipment")
     }
 
+    /// A vehicle with a service, then a business trip.
+    func testDriving() {
+        app.launchEnvironment["TUCKAWAY_PRO"] = "1"
+        app.launch()
+        app.buttons["Vehicles"].firstMatch.tap()
+        app.buttons["Add a vehicle"].tap()
+        type("Blue van", into: "Name, such as Blue Civic")
+        app.buttons["Save"].tap()
+        allowPrompts()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Blue van'")).firstMatch.tap()
+        app.buttons["Add to history"].tap()
+        XCTAssertTrue(app.navigationBars["Add to history"].waitForExistence(timeout: 5))
+        type("New oil", into: "Notes")
+        app.navigationBars["Add to history"].buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New oil'")).firstMatch.waitForExistence(timeout: 5))
+        snap("60-vehicle")
+        app.tabBars.buttons["Settings"].tap()
+        let toggle = app.switches["Use for business"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        app.tabBars.buttons["Business"].tap()
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Mileage'")).firstMatch.tap()
+        app.buttons["New trip"].tap()
+        type("Ms Lane's studio", into: "To")
+        type("Site visit", into: "Purpose, such as client meeting")
+        type("12.5", into: "0")
+        app.switches["Round trip"].firstMatch.switches.firstMatch.tap()
+        snap("61-trip")
+        app.navigationBars["New trip"].buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '25 mi'")).firstMatch.waitForExistence(timeout: 5)
+            || app.buttons.containing(NSPredicate(format: "label CONTAINS '25 mi'")).firstMatch.exists)
+        snap("62-mileage")
+    }
+
+    /// A recalled product is noticed, then a claim is drafted for it.
+    func testRecallAndClaim() {
+        app.launchEnvironment["TUCKAWAY_PRO"] = "1"
+        app.launch()
+        app.tabBars.buttons["Items"].tap()
+        app.buttons["Add a receipt"].tap()
+        app.buttons["Enter by hand"].tap()
+        type("Brewline kettle", into: "Product name")
+        app.buttons["Save"].tap()
+        allowPrompts()
+        app.tabBars.buttons["Home"].tap()
+        app.buttons["Recalls"].firstMatch.tap()
+        let toggle = app.switches["Check for recalls"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        XCTAssertTrue(app.buttons["Read the notice"].waitForExistence(timeout: 10))
+        snap("63-recalls")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS '1 recall notice'")).firstMatch.waitForExistence(timeout: 5))
+        snap("64-home")
+        app.tabBars.buttons["Items"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Brewline kettle'")).firstMatch.tap()
+        let claim = app.buttons["Make a claim or return"]
+        XCTAssertTrue(claim.waitForExistence(timeout: 5))
+        for _ in 0..<3 where claim.frame.maxY > app.tabBars.firstMatch.frame.minY - 20 { app.swipeUp() }
+        claim.tap()
+        type("It leaks.", into: "What's wrong, and when it started")
+        snap("65-claim")
+        app.buttons["Share"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20))
+    }
+
+    private func type(_ text: String, into label: String) {
+        let match = NSPredicate(format: "placeholderValue == %@ OR label == %@", label, label)
+        let field = app.textFields.matching(match).firstMatch
+        let box = app.textViews.matching(match).firstMatch
+        let target = field.waitForExistence(timeout: 4) ? field : box
+        XCTAssertTrue(target.waitForExistence(timeout: 4), "No field \(label)")
+        target.tap()
+        target.typeText(text)
+    }
+
     func testBackup() {
         app.launch()
         app.tabBars.buttons["Settings"].tap()

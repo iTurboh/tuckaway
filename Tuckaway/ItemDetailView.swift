@@ -13,6 +13,7 @@ struct ItemDetailView: View {
     @State private var pdf: SharedFile?
     @State private var pdfProblem = false
     @State private var makingExpense = false
+    @State private var claiming = false
     @State private var showBusiness = false
     @AppStorage(Space.businessOnKey) private var businessOn = false
 
@@ -39,6 +40,11 @@ struct ItemDetailView: View {
                         Text(item.name).font(.title2.weight(.bold))
                         if !item.brand.isEmpty { Text(item.brand).foregroundStyle(.secondary) }
                     }
+                }
+            }
+            if RecallStore.shared.isOn, !RecallStore.shared.matches(for: [item]).isEmpty {
+                NavigationLink { RecallsView() } label: {
+                    Label("There's a recall notice to check", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.urgent)
                 }
             }
             if item.isReturned {
@@ -89,6 +95,10 @@ struct ItemDetailView: View {
                 }
             }
             Section {
+                if !item.isReturned {
+                    Button("Make a claim or return", systemImage: "envelope") { claiming = true }
+                        .sheet(isPresented: $claiming) { ClaimView(item: item) }
+                }
                 Button("Share proof of purchase", systemImage: "square.and.arrow.up", action: share)
                 Button(item.isReturned ? "Mark as kept" : "Mark as returned", systemImage: "arrow.uturn.backward") {
                     item.isReturned.toggle()
@@ -101,6 +111,7 @@ struct ItemDetailView: View {
                 Text("Proof of purchase is a PDF with these details and the receipt photo.")
             }
         }
+        .checksRecalls(for: [item])
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {

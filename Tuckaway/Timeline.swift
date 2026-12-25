@@ -5,6 +5,7 @@ struct Upcoming: Identifiable {
     enum Subject {
         case item(OwnedItem)
         case subscription(TrackedSubscription)
+        case vehicle(Vehicle)
     }
 
     var id: String
@@ -19,7 +20,7 @@ struct Upcoming: Identifiable {
 
     var color: Color { days < 0 ? .urgent : Urgency.color(days, soonWithin: soonWithin) }
 
-    static func all(items: [OwnedItem], subscriptions: [TrackedSubscription]) -> [Upcoming] {
+    static func all(items: [OwnedItem], subscriptions: [TrackedSubscription], vehicles: [Vehicle] = []) -> [Upcoming] {
         var found: [Upcoming] = []
         for item in items where item.retiredOn == nil {
             if let date = item.nextService {
@@ -42,6 +43,12 @@ struct Upcoming: Identifiable {
             // An ordinary renewal is routine, so it only turns orange just before it happens.
             found.append(Upcoming(id: "\(subscription.id)s", subject: .subscription(subscription), date: date, title: subscription.name, detail: detail,
                                   days: DeadlineMath.daysLeft(until: date), soonWithin: 7))
+        }
+        for vehicle in vehicles {
+            for entry in vehicle.dates {
+                found.append(Upcoming(id: "\(vehicle.id)\(entry.label)", subject: .vehicle(vehicle), date: entry.date, title: vehicle.name, detail: entry.label,
+                                      days: DeadlineMath.daysLeft(until: entry.date), soonWithin: 14, staysWhenLate: true))
+            }
         }
         return found.filter { $0.days >= 0 || $0.staysWhenLate }.sorted { $0.date < $1.date }
     }
@@ -88,6 +95,7 @@ struct UpcomingLink: View {
     var body: some View {
         switch entry.subject {
         case .item(let item): NavigationLink(value: item) { UpcomingRow(entry: entry) }
+        case .vehicle(let vehicle): NavigationLink(value: vehicle) { UpcomingRow(entry: entry) }
         case .subscription(let subscription): NavigationLink(value: subscription) { UpcomingRow(entry: entry) }
         }
     }

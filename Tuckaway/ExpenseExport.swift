@@ -13,6 +13,15 @@ enum ExpenseExport {
             .sorted { $0.purchaseDate < $1.purchaseDate }
     }
 
+    static func trips(in context: ModelContext, from: Date, through: Date, job: Job?) throws -> [Trip] {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: from)
+        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: through)) ?? through
+        return try context.fetch(FetchDescriptor<Trip>())
+            .filter { $0.date >= start && $0.date < end && (job == nil || $0.job?.id == job?.id) }
+            .sorted { $0.date < $1.date }
+    }
+
     static func make(context: ModelContext, from: Date, through: Date, job: Job?, photos: Bool) throws -> URL {
         let manager = FileManager.default
         let chosen = try receipts(in: context, from: from, through: through, job: job)
@@ -62,6 +71,25 @@ enum ExpenseExport {
             }
         }
         try write(summary, "Summary", folder)
+
+        let drives = try trips(in: context, from: from, through: through, job: job)
+        if !drives.isEmpty {
+            // Kept out of Summary, because an accountant uses either a mileage rate or the car's real costs.
+            var log: [[CSVCell]] = [["Date", "From", "To", "Purpose", "Round trip", "Distance", "Unit", "Rate", "Amount at rate", "Job", "Client", "Vehicle"].map(CSVCell.text)]
+            log += drives.map {
+                [.date($0.date), .text($0.start), .text($0.destination), .text($0.purpose), .text($0.isRoundTrip ? "Yes" : ""), .number($0.total), .text($0.unit.rawValue),
+                 .number($0.rate), .number($0.amount), .text($0.job?.name ?? ""), .text($0.job?.client ?? ""), .text($0.vehicle?.name ?? "")]
+            }
+            for unit in DistanceUnit.allCases {
+                let group = drives.filter { $0.unit == unit }
+                if !group.isEmpty {
+                    let known = group.compactMap(\.amount)
+                    log.append([.text("Total"), .text(""), .text(""), .text(known.count < group.count ? "Some trips have no rate set" : ""), .text(""),
+                                .number(group.map(\.total).reduce(0, +)), .text(unit.rawValue), .number(nil), .number(known.isEmpty ? nil : known.reduce(0, +))])
+                }
+            }
+            try write(log, "Mileage", folder)
+        }
 
         if job == nil {
             let subscriptions = try context.fetch(FetchDescriptor<TrackedSubscription>()).filter(\.isBusiness).sorted { $0.name < $1.name }

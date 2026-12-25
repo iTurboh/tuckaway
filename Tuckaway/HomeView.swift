@@ -5,6 +5,8 @@ struct HomeView: View {
     @Query private var allItems: [OwnedItem]
     @Query private var allSubscriptions: [TrackedSubscription]
     @Query private var receipts: [Receipt]
+    @Query private var vehicles: [Vehicle]
+    @AppStorage(RecallStore.onKey) private var recallsOn = false
     @AppStorage(Space.businessOnKey) private var businessOn = false
     @AppStorage(Space.currentKey) private var spaceRaw = ""
     @State private var addingReceipt = false
@@ -26,7 +28,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        let upcoming = Upcoming.all(items: items, subscriptions: subscriptions)
+        let upcoming = Upcoming.all(items: items, subscriptions: subscriptions, vehicles: space == .business ? [] : vehicles)
         NavigationStack {
             List {
                 Section {
@@ -52,6 +54,13 @@ struct HomeView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+                let recalled = recallsOn ? RecallStore.shared.matches(for: items).count : 0
+                if recalled > 0 {
+                    NavigationLink { RecallsView() } label: {
+                        Label("\(recalled) \(recalled == 1 ? "recall notice" : "recall notices") to check", systemImage: "exclamationmark.triangle.fill")
+                            .font(.headline).foregroundStyle(Color.urgent)
+                    }
+                }
                 Section {
                     if upcoming.isEmpty {
                         Text("Add a receipt or a subscription, and its next date shows up here.")
@@ -67,8 +76,13 @@ struct HomeView: View {
                 } header: {
                     Text("Coming up").font(.title3.weight(.bold)).foregroundStyle(Color.primary).textCase(nil)
                 }
+                Section {
+                    NavigationLink { VehiclesView() } label: { Label("Vehicles", systemImage: "car") }
+                    NavigationLink { RecallsView() } label: { Label("Recalls", systemImage: "exclamationmark.shield") }
+                }
             }
             .listSectionSpacing(18)
+            .checksRecalls(for: allItems)
             .navigationTitle("Home")
             .appPages()
             .toolbar { ToolbarItem(placement: .topBarLeading) { SpaceMenu() } }

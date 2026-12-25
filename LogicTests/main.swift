@@ -186,5 +186,47 @@ check("spreadsheet", CSV.make([[.text("Store"), .text("Paid")], [.text("Bob's \"
       "\u{FEFF}Store,Paid\r\n\"Bob's \"\"Best\"\", Inc\",12.5\r\n2026-12-03,\r\n")
 check("no formulas from receipts", CSV.make([[.text("=1+1")]], calendar: calendar), "\u{FEFF}'=1+1\r\n")
 
+// Mileage rates
+let noSettings = UserDefaults(suiteName: "logic-\(UUID())")!
+func rate(_ date: Date, _ unit: DistanceUnit = .miles) -> Decimal? { MileageRate.rate(on: date, unit: unit, settings: noSettings, calendar: calendar) }
+check("first half of 2026", rate(day(2026, 6, 30)), money("0.725"))
+check("second half of 2026", rate(day(2026, 7, 1)), money("0.76"))
+check("2027 isn't known", rate(day(2027, 1, 1)), nil)
+check("US rate is per mile only", rate(day(2026, 7, 1), .kilometers), nil)
+noSettings.set("0.45", forKey: MileageRate.key(year: 2026))
+check("own rate wins", rate(day(2026, 7, 1)), money("0.45"))
+check("own rate is for that year", rate(day(2025, 7, 1)), money("0.7"))
+check("rounded to cents", MileageRate.amount(money("12.7"), at: money("0.725")), money("9.21"))
+
+// Recalls
+let feed = """
+[{"RecallID":1,"RecallNumber":"27-1","RecallDate":"2026-12-17T00:00:00","Description":"This recall involves Brewline electric kettles with model numbers BK-1200 and BK-1500.","URL":"https://www.cpsc.gov/Recalls/2027/a","Title":"Brewline Recalls Electric Kettles Due to Burn Hazard; Sold Exclusively at Megamart","Products":[{"Name":"Brewline Electric Kettles","Description":"","Model":"","Type":"Kettles"}],"Manufacturers":[{"Name":"Brewline Home Products Inc., of Ohio","CompanyID":""}],"Importers":[],"Distributors":[],"Retailers":[{"Name":"Megamart"}],"SoldAtLabel":null},
+ {"RecallID":2,"RecallDate":null,"Title":"No address"}]
+"""
+let recalls = try RecallFeed.decode(Data(feed.utf8))
+check("feed reads, incomplete entry skipped", recalls.map(\.id), [1])
+func match(_ name: String, _ brand: String = "", _ model: String = "") -> RecallMatcher.Strength? {
+    RecallMatcher.strength(name: name, brand: brand, model: model, recall: recalls[0])
+}
+check("model named", match("Kettle", "Brewline", "BK 1200"), .model)
+check("same brand and kind", match("Electric kettle", "brewline"), .possible)
+check("brand inside the name", match("Brewline Kettle"), .possible)
+check("other model is only possible", match("Kettle", "Brewline", "BK-9000"), .possible)
+check("same brand, other product", match("Toaster", "Brewline"), nil)
+check("same product, other brand", match("Electric kettle", "Acme", "BK-1200"), nil)
+check("the store isn't the maker", match("Megamart Toaster"), nil)
+check("hazard words don't count", match("Burn cream", "Brewline"), nil)
+check("part of a brand doesn't count", match("Kettle", "Brew"), nil)
+check("nothing to go on", RecallMatcher.canCheck(brand: " ", model: ""), false)
+
+// Claims
+var letter = ClaimLetter(kind: .warranty, request: .repair, product: "Kettle", store: "Corner Shop", purchased: "December 1, 2026")
+check("claim leaves a gap for the problem", letter.body.contains("[describe what's wrong"), true)
+check("claim doesn't invent a warranty date", letter.body.contains("runs until"), false)
+check("claim doesn't promise an attachment", letter.body.contains("attached"), false)
+letter.problem = "It leaks."
+letter.deadline = "December 1, 2027"
+check("claim uses what is known", letter.body.contains("The problem: It leaks.") && letter.body.contains("until December 1, 2027") && letter.body.contains("a repair"), true)
+
 print(failures == 0 ? "All logic checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

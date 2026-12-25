@@ -44,7 +44,8 @@ enum ReminderService {
         let center = UNUserNotificationCenter.current()
         let items = (try? AppData.container.mainContext.fetch(FetchDescriptor<OwnedItem>())) ?? []
         let subscriptions = (try? AppData.container.mainContext.fetch(FetchDescriptor<TrackedSubscription>())) ?? []
-        let planned = (items.flatMap(plan) + subscriptions.flatMap(plan)).filter { $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
+        let vehicles = (try? AppData.container.mainContext.fetch(FetchDescriptor<Vehicle>())) ?? []
+        let planned = (items.flatMap(plan) + subscriptions.flatMap(plan) + vehicles.flatMap(plan)).filter { $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
         center.removeAllPendingNotificationRequests()
         for entry in planned {
             let content = UNMutableNotificationContent()
@@ -54,6 +55,18 @@ enum ReminderService {
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: entry.date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: entry.id, content: content, trigger: trigger))
+        }
+    }
+
+    private static func plan(for vehicle: Vehicle) -> [Planned] {
+        let calendar = Calendar.current
+        return vehicle.dates.flatMap { entry in
+            [14, 1].compactMap { days in
+                guard let day = calendar.date(byAdding: .day, value: -days, to: entry.date),
+                      let time = calendar.date(bySettingHour: UserDefaults.standard.integer(forKey: hourKey), minute: 0, second: 0, of: day) else { return nil }
+                return Planned(id: "\(vehicle.id)-\(entry.label)-\(days)", date: time, title: entry.label,
+                               body: "\(vehicle.name): \(entry.date.formatted(date: .abbreviated, time: .omitted))")
+            }
         }
     }
 

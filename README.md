@@ -10,6 +10,8 @@ before they run out. For iPhone, iOS 26 or later.
 - Tracks subscriptions and free trials from screenshots, statement PDFs or by hand, with no sign-in
 - Business side for freelancers: expenses by category, jobs and clients, equipment with service reminders, and a zip
   of spreadsheets and receipt photos for an accountant. Turn it on in Settings.
+- Mileage log, vehicle history and due dates, US recall checks, claim messages, and a Face ID lock
+- Opens PDFs and pictures from Mail and Files
 - Backup to one file and restore from it
 
 ## Install it from Windows

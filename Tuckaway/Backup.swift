@@ -19,12 +19,15 @@ enum Backup {
         var receipts = 0
         var subscriptions = 0
         var jobs = 0
+        var trips = 0
+        var vehicles = 0
         var skipped = 0
     }
 
     static let lastKey = "lastBackup"
     private static let marker = Data("TUCKAWAY".utf8)
-    private static let version = 1
+    /// Raised when a file holds something an older app would drop.
+    private static let version = 2
 
     // MARK: What the file holds. Add new values as optionals, so older backups still open.
 
@@ -33,6 +36,24 @@ enum Backup {
         var jobs: [JobEntry]
         var receipts: [ReceiptEntry]
         var subscriptions: [SubscriptionEntry]
+        // Since version 2.
+        var vehicles: [VehicleEntry]?
+        var trips: [TripEntry]?
+    }
+
+    private struct VehicleEntry: Codable {
+        var id: UUID, name: String, plate: String, vin: String, unit: String, currency: String, startOdometer: Int?
+        var serviceMonths: Int, serviceDistance: Int, registrationDue: Date?, inspectionDue: Date?, insuranceDue: Date?, isSold: Bool, createdAt: Date
+        var records: [VehicleRecordEntry]
+    }
+
+    private struct VehicleRecordEntry: Codable {
+        var date: Date, kind: String, odometer: Int?, cost: String?, note: String
+    }
+
+    private struct TripEntry: Codable {
+        var id: UUID, date: Date, start: String, destination: String, purpose: String, distance: String, isRoundTrip: Bool, unit: String
+        var createdAt: Date, job: UUID?, vehicle: UUID?
     }
 
     private struct JobEntry: Codable {
@@ -95,6 +116,21 @@ enum Backup {
                     id: $0.id, name: $0.name, price: "\($0.price)", currency: $0.currency, cycle: $0.cycleRaw, billingDate: $0.billingDate,
                     startedAsTrial: $0.startedAsTrial, endsOn: $0.endsOn, category: $0.categoryRaw, website: $0.website, paidWith: $0.paidWith,
                     notes: $0.notes, createdAt: $0.createdAt, isBusiness: $0.isBusiness
+                )
+            },
+            vehicles: try context.fetch(FetchDescriptor<Vehicle>()).map { vehicle in
+                VehicleEntry(
+                    id: vehicle.id, name: vehicle.name, plate: vehicle.plate, vin: vehicle.vin, unit: vehicle.unitRaw, currency: vehicle.currency,
+                    startOdometer: vehicle.startOdometer, serviceMonths: vehicle.serviceMonths, serviceDistance: vehicle.serviceDistance,
+                    registrationDue: vehicle.registrationDue, inspectionDue: vehicle.inspectionDue, insuranceDue: vehicle.insuranceDue,
+                    isSold: vehicle.isSold, createdAt: vehicle.createdAt,
+                    records: vehicle.records.map { VehicleRecordEntry(date: $0.date, kind: $0.kindRaw, odometer: $0.odometer, cost: text($0.cost), note: $0.note) }
+                )
+            },
+            trips: try context.fetch(FetchDescriptor<Trip>()).map {
+                TripEntry(
+                    id: $0.id, date: $0.date, start: $0.start, destination: $0.destination, purpose: $0.purpose, distance: "\($0.distance)",
+                    isRoundTrip: $0.isRoundTrip, unit: $0.unitRaw, createdAt: $0.createdAt, job: $0.job?.id, vehicle: $0.vehicle?.id
                 )
             }
         )
@@ -202,6 +238,56 @@ enum Backup {
                 item.createdAt = entry.createdAt
                 item.isBusiness = entry.isBusiness
                 result.subscriptions += 1
+            }
+            var vehicles = Dictionary(try context.fetch(FetchDescriptor<Vehicle>()).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for entry in contents.vehicles ?? [] {
+                guard vehicles[entry.id] == nil else { result.skipped += 1; continue }
+                let vehicle = Vehicle()
+                context.insert(vehicle)
+                vehicle.id = entry.id
+                vehicle.name = entry.name
+                vehicle.plate = entry.plate
+                vehicle.vin = entry.vin
+                vehicle.unitRaw = entry.unit
+                vehicle.currency = entry.currency
+                vehicle.startOdometer = entry.startOdometer
+                vehicle.serviceMonths = entry.serviceMonths
+                vehicle.serviceDistance = entry.serviceDistance
+                vehicle.registrationDue = entry.registrationDue
+                vehicle.inspectionDue = entry.inspectionDue
+                vehicle.insuranceDue = entry.insuranceDue
+                vehicle.isSold = entry.isSold
+                vehicle.createdAt = entry.createdAt
+                for saved in entry.records {
+                    let record = VehicleRecord()
+                    context.insert(record)
+                    record.vehicle = vehicle
+                    record.date = saved.date
+                    record.kindRaw = saved.kind
+                    record.odometer = saved.odometer
+                    record.cost = amount(saved.cost)
+                    record.note = saved.note
+                }
+                vehicles[entry.id] = vehicle
+                result.vehicles += 1
+            }
+            let driven = Set(try context.fetch(FetchDescriptor<Trip>()).map(\.id))
+            for entry in contents.trips ?? [] {
+                guard !driven.contains(entry.id) else { result.skipped += 1; continue }
+                let trip = Trip()
+                context.insert(trip)
+                trip.id = entry.id
+                trip.date = entry.date
+                trip.start = entry.start
+                trip.destination = entry.destination
+                trip.purpose = entry.purpose
+                trip.distance = amount(entry.distance) ?? 0
+                trip.isRoundTrip = entry.isRoundTrip
+                trip.unitRaw = entry.unit
+                trip.createdAt = entry.createdAt
+                trip.job = entry.job.flatMap { jobs[$0] }
+                trip.vehicle = entry.vehicle.flatMap { vehicles[$0] }
+                result.trips += 1
             }
             try context.save()
             return result

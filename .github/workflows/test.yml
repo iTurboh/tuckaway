@@ -27,6 +27,8 @@ jobs:
         include:
           - group: equipment
             tests: testEquipment
+          - group: driving
+            tests: testDriving testRecallAndClaim
           - group: receipts
             tests: testScanToDeadline testExport testExportNeedsPro
           - group: subscriptions

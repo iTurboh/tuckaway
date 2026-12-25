@@ -4,6 +4,26 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Tuckaway uses the camera to scan your receipts.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Tuckaway uses Face ID to keep your receipts and records private.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Receipt</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.adobe.pdf</string>
+				<string>public.image</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

@@ -170,6 +170,7 @@ final class Job {
     var createdAt: Date = Date()
     /// Deleting a job keeps its receipts.
     @Relationship(deleteRule: .nullify, inverse: \Receipt.job) var receipts: [Receipt] = []
+    @Relationship(deleteRule: .nullify, inverse: \Trip.job) var trips: [Trip] = []
 
     init(name: String = "", client: String = "") {
         self.name = name
@@ -192,12 +193,111 @@ final class ServiceRecord {
     }
 }
 
+/// A business drive.
+@Model
+final class Trip {
+    var id: UUID = UUID()
+    var date: Date = Date()
+    var start: String = ""
+    var destination: String = ""
+    var purpose: String = ""
+    /// One way. A round trip counts twice.
+    var distance: Decimal = Decimal(0)
+    var isRoundTrip: Bool = false
+    var unitRaw: String = DistanceUnit.miles.rawValue
+    var createdAt: Date = Date()
+    var job: Job?
+    var vehicle: Vehicle?
+
+    init() {}
+
+    var unit: DistanceUnit { DistanceUnit(rawValue: unitRaw) ?? .miles }
+    var total: Decimal { isRoundTrip ? distance * 2 : distance }
+    var rate: Decimal? { MileageRate.rate(on: date, unit: unit) }
+    var amount: Decimal? { rate.map { MileageRate.amount(total, at: $0) } }
+
+    static func distanceText(_ trips: [Trip]) -> String {
+        let groups = DistanceUnit.allCases.compactMap { unit -> String? in
+            let sum = trips.filter { $0.unit == unit }.map(\.total).reduce(0, +)
+            return sum > 0 ? unit.text(sum) : nil
+        }
+        return groups.isEmpty ? DistanceUnit.local.text(0) : groups.joined(separator: " + ")
+    }
+}
+
+@Model
+final class Vehicle {
+    var id: UUID = UUID()
+    var name: String = ""
+    var plate: String = ""
+    var vin: String = ""
+    var unitRaw: String = DistanceUnit.miles.rawValue
+    var currency: String = "USD"
+    var startOdometer: Int?
+    var serviceMonths: Int = 0
+    var serviceDistance: Int = 0
+    var registrationDue: Date?
+    var inspectionDue: Date?
+    var insuranceDue: Date?
+    var isSold: Bool = false
+    var createdAt: Date = Date()
+    @Relationship(deleteRule: .cascade, inverse: \VehicleRecord.vehicle) var records: [VehicleRecord] = []
+    @Relationship(deleteRule: .nullify, inverse: \Trip.vehicle) var trips: [Trip] = []
+
+    init() {}
+
+    var unit: DistanceUnit { DistanceUnit(rawValue: unitRaw) ?? .miles }
+    var history: [VehicleRecord] { records.sorted { $0.date > $1.date } }
+    var odometer: Int? { (records.compactMap(\.odometer) + [startOdometer].compactMap { $0 }).max() }
+    private var lastService: VehicleRecord? { history.first { $0.kind == .service } }
+
+    var nextService: Date? {
+        serviceMonths > 0 && !isSold ? CoverTerm.months(serviceMonths).deadline(from: lastService?.date ?? createdAt) : nil
+    }
+
+    /// The reading at which the next service is due.
+    var nextServiceOdometer: Int? {
+        guard serviceDistance > 0, !isSold else { return nil }
+        let last = records.filter { $0.kind == .service }.compactMap(\.odometer).max() ?? startOdometer
+        return last.map { $0 + serviceDistance }
+    }
+
+    var isServiceDueByDistance: Bool {
+        guard let due = nextServiceOdometer, let odometer else { return false }
+        return odometer >= due
+    }
+
+    var dates: [(label: String, date: Date)] {
+        guard !isSold else { return [] }
+        return [("Service due", nextService), ("Registration due", registrationDue), ("Inspection due", inspectionDue), ("Insurance renews", insuranceDue)]
+            .compactMap { label, date in date.map { (label: label, date: $0) } }
+    }
+
+    func cost(since start: Date? = nil) -> Decimal {
+        records.filter { start == nil || $0.date >= start! }.compactMap(\.cost).reduce(0, +)
+    }
+}
+
+@Model
+final class VehicleRecord {
+    var date: Date = Date()
+    var kindRaw: String = VehicleRecordKind.service.rawValue
+    var odometer: Int?
+    var cost: Decimal?
+    var note: String = ""
+    var vehicle: Vehicle?
+
+    init() {}
+
+    var kind: VehicleRecordKind { VehicleRecordKind(rawValue: kindRaw) ?? .other }
+}
+
 enum AppData {
     static let container: ModelContainer = {
         let memoryOnly = ProcessInfo.processInfo.environment["TUCKAWAY_IN_MEMORY"] != nil
         do {
             return try ModelContainer(
-                for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self,
+                for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self, Trip.self, Vehicle.self, VehicleRecord.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: memoryOnly, cloudKitDatabase: .none)
             )
         } catch {

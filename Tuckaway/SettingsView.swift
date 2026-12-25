@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var showPro = false
     @State private var showBusiness = false
     @AppStorage(Space.businessOnKey) private var businessOn = false
+    @AppStorage(AppLock.onKey) private var lockOn = false
+    @State private var noPasscode = false
     @State private var reader = SmartReader.status
 
     var body: some View {
@@ -60,6 +62,18 @@ struct SettingsView: View {
                     Text(reader == .ready
                         ? "It helps name products and choose categories. Everything stays on this iPhone."
                         : "Scanning still works. Product names and categories may need more correcting.")
+                }
+                Section {
+                    Toggle("Lock with \(AppLock.name)", isOn: Binding(get: { lockOn }, set: { on in
+                        Task { noPasscode = await !AppLock.shared.set(on) }
+                    }))
+                    .alert("Set a passcode first", isPresented: $noPasscode) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text("Add a passcode in your iPhone's Settings, then turn on the lock.")
+                    }
+                } footer: {
+                    Text("Asks each time you come back to the app. Your iPhone's passcode always works too.")
                 }
                 BackupSection()
                 Section {

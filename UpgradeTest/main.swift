@@ -7,8 +7,8 @@ func check(_ name: String, _ passed: Bool) {
     if !passed { failures += 1 }
 }
 
-// Open what version 1.1 saved.
-let container = try ModelContainer(for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self,
+// Open what an earlier version saved.
+let container = try ModelContainer(for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self, Trip.self, Vehicle.self, VehicleRecord.self,
                                    configurations: ModelConfiguration(url: URL(fileURLWithPath: CommandLine.arguments[1]), cloudKitDatabase: .none))
 let context = ModelContext(container)
 let old = try context.fetch(FetchDescriptor<OwnedItem>())
@@ -80,6 +80,50 @@ check("equipment", (files["Equipment.csv"] ?? "").contains("Drill"))
 let one = try ExpenseExport.make(context: context, from: day(2026, 1, 1), through: day(2026, 12, 31), job: job, photos: false)
 check("job export made", FileManager.default.fileExists(atPath: one.path))
 
+// A vehicle and trips on both sides of the mid-2026 rate change.
+let car = Vehicle()
+context.insert(car)
+(car.name, car.startOdometer, car.serviceMonths, car.serviceDistance, car.createdAt) = ("Van", 10_000, 12, 5_000, day(2026, 1, 1))
+check("service counts from when it was added", car.nextService == day(2027, 1, 1) && car.nextServiceOdometer == 15_000 && !car.isServiceDueByDistance)
+func log(_ kind: VehicleRecordKind, _ date: Date, _ odometer: Int?, _ cost: String?) {
+    let record = VehicleRecord()
+    context.insert(record)
+    record.vehicle = car
+    (record.kindRaw, record.date, record.odometer, record.cost) = (kind.rawValue, date, odometer, cost.flatMap { Decimal(string: $0) })
+}
+log(.service, day(2026, 4, 1), 12_000, "89.90")
+log(.fuel, day(2026, 8, 1), 17_200, "40.10")
+try context.save()
+check("service moves with the last one", car.nextService == day(2027, 4, 1) && car.nextServiceOdometer == 17_000)
+check("due by distance", car.isServiceDueByDistance && car.odometer == 17_200)
+check("vehicle costs", car.cost() == 130 && car.cost(since: day(2026, 7, 1)) == Decimal(string: "40.10"))
+func drive(_ date: Date, _ distance: String, round: Bool) {
+    let trip = Trip()
+    context.insert(trip)
+    (trip.date, trip.start, trip.destination, trip.purpose) = (date, "Home", "Ms Lane", "Site visit")
+    (trip.distance, trip.isRoundTrip, trip.job, trip.vehicle) = (Decimal(string: distance)!, round, job, car)
+}
+drive(day(2026, 6, 30), "10", round: true)
+drive(day(2026, 7, 1), "12.5", round: false)
+drive(day(2027, 1, 2), "5", round: false)
+try context.save()
+let driving = try ExpenseExport.make(context: context, from: day(2026, 1, 1), through: day(2027, 12, 31), job: job, photos: false)
+let drivingFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let unpack = Process()
+unpack.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+unpack.arguments = ["-x", "-k", driving.path, drivingFolder.path]
+try unpack.run()
+unpack.waitUntilExit()
+var mileage = ""
+for case let file as URL in FileManager.default.enumerator(at: drivingFolder, includingPropertiesForKeys: nil)! where file.lastPathComponent == "Mileage.csv" {
+    mileage = try String(contentsOf: file, encoding: .utf8)
+}
+print(mileage)
+check("rate before the change, round trip doubled", mileage.contains("2026-06-30,Home,Ms Lane,Site visit,Yes,20,miles,0.725,14.5,"))
+check("rate after the change", mileage.contains("2026-07-01,Home,Ms Lane,Site visit,,12.5,miles,0.76,9.5,"))
+check("no made-up 2027 rate", mileage.contains("2027-01-02,Home,Ms Lane,Site visit,,5,miles,,,"))
+check("mileage total says a rate is missing", mileage.contains("Some trips have no rate set,,37.5,miles,,24"))
+
 // Back up, restore into an empty library, and compare.
 let service = ServiceRecord(date: day(2026, 6, 1), note: "New brushes")
 context.insert(service)
@@ -87,13 +131,13 @@ service.item = drill
 try context.save()
 func library() throws -> ModelContext {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
-    return ModelContext(try ModelContainer(for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self,
+    return ModelContext(try ModelContainer(for: Receipt.self, ReceiptPage.self, OwnedItem.self, TrackedSubscription.self, Job.self, ServiceRecord.self, Trip.self, Vehicle.self, VehicleRecord.self,
                                            configurations: ModelConfiguration(url: file, cloudKitDatabase: .none)))
 }
 let backup = try Backup.make(context: context)
 let fresh = try library()
 let restored = try Backup.restore(from: backup, into: fresh)
-check("backup counts", restored == Backup.Result(receipts: 6, subscriptions: 1, jobs: 1, skipped: 0))
+check("backup counts", restored == Backup.Result(receipts: 6, subscriptions: 1, jobs: 1, trips: 3, vehicles: 1, skipped: 0))
 let copies = try fresh.fetch(FetchDescriptor<Receipt>())
 let copy = copies.first { $0.store == "Ace, Hardware" }
 check("restored amounts and job", copy?.total == Decimal(string: "120.50") && copy?.job?.client == "Ms Lane" && copy?.isBillable == true)
@@ -101,8 +145,10 @@ check("restored photo", copy?.pages.first?.image == Data([1, 2, 3]))
 check("restored big photo", copies.first { $0.store == "Corner Shop" }?.pages.first?.image == Data(repeating: 7, count: 400_000))
 check("restored item and service", copy?.items.first?.serviceMonths == 6 && copy?.items.first?.services.first?.note == "New brushes")
 check("restored business part", copies.first { $0.store == "Phone Co" }?.businessPart == 20)
+let van = try fresh.fetch(FetchDescriptor<Vehicle>()).first
+check("restored vehicle, history and trips", van?.nextServiceOdometer == 17_000 && van?.cost() == 130 && van?.trips.count == 3 && van?.trips.allSatisfy { $0.job?.client == "Ms Lane" } == true)
 let again = try Backup.restore(from: backup, into: fresh)
-check("restoring twice adds nothing", again == Backup.Result(receipts: 0, subscriptions: 0, jobs: 0, skipped: 8))
+check("restoring twice adds nothing", again == Backup.Result(receipts: 0, subscriptions: 0, jobs: 0, skipped: 12))
 fresh.delete(copy!)
 try fresh.save()
 check("only the missing one returns", try Backup.restore(from: backup, into: fresh).receipts == 1)

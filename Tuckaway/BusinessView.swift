@@ -8,6 +8,7 @@ extension View {
             .navigationDestination(for: TrackedSubscription.self) { SubscriptionDetailView(subscription: $0) }
             .navigationDestination(for: Receipt.self) { ExpenseDetailView(receipt: $0) }
             .navigationDestination(for: Job.self) { JobDetailView(job: $0) }
+            .navigationDestination(for: Vehicle.self) { VehicleDetailView(vehicle: $0) }
     }
 }
 
@@ -40,6 +41,7 @@ struct BusinessView: View {
     @Query private var items: [OwnedItem]
     @Query private var subscriptions: [TrackedSubscription]
     @Query private var jobs: [Job]
+    @Query private var trips: [Trip]
     @State private var period = ExpensePeriod(.month, containing: Date())
     @State private var adding = false
     @State private var showBusiness = false
@@ -63,6 +65,14 @@ struct BusinessView: View {
                 }
                 if !shown.isEmpty { categories(shown) }
                 Section {
+                    NavigationLink { MileageView() } label: {
+                        HStack {
+                            Label("Mileage", systemImage: "road.lanes")
+                            Spacer()
+                            let driven = trips.filter { period.contains($0.date) }
+                            if !driven.isEmpty { Text(Trip.distanceText(driven)).foregroundStyle(.secondary) }
+                        }
+                    }
                     NavigationLink { JobsView() } label: { link("Jobs and clients", "person.crop.rectangle", count: jobs.filter { !$0.isClosed }.count) }
                     NavigationLink { EquipmentView() } label: { link("Equipment list", "wrench.adjustable", count: items.filter { $0.isEquipment && $0.isBusiness && $0.retiredOn == nil }.count) }
                     NavigationLink { ExportView() } label: { Label("Export for an accountant", systemImage: "square.and.arrow.up") }

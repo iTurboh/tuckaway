@@ -5,9 +5,10 @@ import SwiftUI
 struct DeadlinesView: View {
     @Query private var items: [OwnedItem]
     @Query private var subscriptions: [TrackedSubscription]
+    @Query private var vehicles: [Vehicle]
 
     var body: some View {
-        let all = Upcoming.all(items: items, subscriptions: subscriptions)
+        let all = Upcoming.all(items: items, subscriptions: subscriptions, vehicles: vehicles)
         List {
             section("Next 7 days", all.filter { $0.days <= 7 })
             section("Next 30 days", all.filter { (8...30).contains($0.days) })

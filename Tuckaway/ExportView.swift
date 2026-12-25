@@ -24,7 +24,7 @@ struct ExportView: View {
     init(job: Job? = nil) {
         self.job = job
         // A job can run across years, so start from its first receipt.
-        if let first = job?.expenses.last?.purchaseDate {
+        if let first = ((job?.expenses.map(\.purchaseDate) ?? []) + (job?.trips.map(\.date) ?? [])).min() {
             _range = State(initialValue: .custom)
             _from = State(initialValue: first)
         }
@@ -46,6 +46,7 @@ struct ExportView: View {
     var body: some View {
         let dates = dates
         let chosen = (try? ExpenseExport.receipts(in: context, from: dates.from, through: dates.through, job: job)) ?? []
+        let trips = (try? ExpenseExport.trips(in: context, from: dates.from, through: dates.through, job: job)) ?? []
         let incomplete = chosen.filter { !$0.missing.isEmpty }.count
         let noPhoto = chosen.filter(\.pages.isEmpty).count
         Form {
@@ -64,6 +65,7 @@ struct ExportView: View {
             Section {
                 LabeledContent("Receipts", value: "\(chosen.count)")
                 LabeledContent("Total", value: Receipt.totalText(chosen))
+                if !trips.isEmpty { LabeledContent("Mileage", value: Trip.distanceText(trips)) }
                 if incomplete > 0 {
                     Label("\(incomplete) \(incomplete == 1 ? "is" : "are") missing details", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.soon)
                 }
@@ -81,9 +83,9 @@ struct ExportView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .disabled(working || chosen.isEmpty)
+                .disabled(working || (chosen.isEmpty && trips.isEmpty))
             } footer: {
-                Text("Makes one zip file with spreadsheets of your expenses, totals by category\(job == nil ? ", subscriptions and equipment" : "") and the receipt photos. The spreadsheets open in Excel, Numbers and Google Sheets.")
+                Text("Makes one zip file with spreadsheets of your expenses, mileage, totals by category\(job == nil ? ", subscriptions and equipment" : "") and the receipt photos. The spreadsheets open in Excel, Numbers and Google Sheets.")
             }
         }
         .navigationTitle(job == nil ? "Export" : "Export job")
