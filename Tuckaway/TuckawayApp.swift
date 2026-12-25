@@ -13,6 +13,9 @@ struct TuckawayApp: App {
             for key in [Space.businessOnKey, Space.currentKey, RecallStore.onKey, AppLock.onKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         #endif
+        #if DEBUG
+        DemoData.addIfAsked()
+        #endif
         ProStore.shared.start()
         AppLock.shared.lockAtLaunch()
     }

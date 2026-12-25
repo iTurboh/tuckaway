@@ -1,0 +1,44 @@
+name: App Store screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take them
+        run: |
+          xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 \
+            || { grep -E "error:" /tmp/build.log | sort -u | head -40; exit 1; }
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k in sorted(d) if 'iOS-26' in k for x in d[k] if x['name'] in ('iPhone 17 Pro','iPhone 16 Pro')]
+          print(c[-1][1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null; sleep 45
+          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          mkdir -p /tmp/raw /tmp/shots
+          TEST_RUNNER_SHOTS=/tmp/raw xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -destination "id=$ID" -derivedDataPath /tmp/dd \
+            -only-testing:TuckawayUITests/StoreScreenshots -retry-tests-on-failure -test-iterations 2 test-without-building > /tmp/ui.log 2>&1 && R=0 || R=$?
+          grep -E "error:|Test Case.*(passed|failed)" /tmp/ui.log | sort -u
+          cd /tmp/raw
+          for f in *.png; do
+            # The App Store refuses pictures with transparency, and JPEG has none.
+            sips -s format jpeg -s formatOptions 95 "$f" --out "/tmp/shots/${f%.png}.jpg" > /dev/null
+            sips -g pixelWidth -g pixelHeight "/tmp/shots/${f%.png}.jpg" | tail -2 | xargs echo "$f"
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null
+            echo "@@SHOT $f $(base64 -i s.jpg | tr -d '\n')"
+          done
+          exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: App Store screenshots
+          path: /tmp/shots

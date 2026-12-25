@@ -105,6 +105,8 @@ struct ProView: View {
 enum AppLinks {
     /// Apple's standard licence agreement.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// Set this to the public privacy page before the App Store. Apple requires the link inside the app too.
+    static let privacy: URL? = nil
 }
 
 struct PrivacyView: View {
@@ -120,6 +122,7 @@ struct PrivacyView: View {
                 Text("Your iPhone's own backup may include Tuckaway's data, depending on your settings.")
                 Text("Purchases are handled by Apple. Tuckaway only learns which plan is active.")
                 Text("Deleting an item deletes its details. A receipt's photos are deleted with its last item.")
+                if let link = AppLinks.privacy { Link("Read the full privacy policy", destination: link) }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)

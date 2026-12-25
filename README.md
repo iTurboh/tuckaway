@@ -23,16 +23,18 @@ This build unlocks Pro, because an app installed this way can't reach the App St
 
 ## Before the App Store
 
-1. Join the Apple Developer Program.
-2. Check that the name is free, then replace `com.example.tuckaway` in the Xcode project with your own bundle identifier.
-3. In App Store Connect, create these purchases with the prices you want:
-   `tuckaway.pro.monthly` and `tuckaway.pro.yearly` (subscriptions), `tuckaway.pro.lifetime` (non-consumable), and
-   `tuckaway.business.monthly` and `tuckaway.business.yearly` (subscriptions). Put all four subscriptions in one group,
-   with Business at the higher level, so people can move between plans.
-4. Put a privacy policy on a public web page and link it in App Store Connect. The app's Privacy screen has wording to start from.
-5. Archive and upload from Xcode, and try the purchases in TestFlight. Do not upload the GitHub build.
+The launch plan document has the full checklist. For the "Send to App Store Connect" workflow, open the repository's
+Settings > Secrets and variables > Actions and add:
 
-The free version holds 10 items and 5 subscriptions. Change `freeItemLimit` and `freeSubscriptionLimit` in `ProStore.swift` to adjust them.
+- Secret `ASC_KEY`: the whole contents of the App Store Connect API key file (.p8), made with the Admin role
+- Variables `ASC_KEY_ID` and `ASC_ISSUER_ID`: shown beside that key in App Store Connect
+- Variable `TEAM_ID`: on the Membership page of your Apple Developer account
+- Variable `BUNDLE_ID`: the bundle ID you registered
+
+Before the first upload, change the name, the purchase IDs in `ProStore.swift` and the privacy link in `ProView.swift`.
+Purchase IDs can never be reused, so settle the name first. Never upload the "Build iPhone app" file: it unlocks everything.
+
+The "App Store screenshots" workflow makes pictures with invented records, at a size Apple accepts.
 
 ## Tests
 

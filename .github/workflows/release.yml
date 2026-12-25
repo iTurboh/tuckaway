@@ -1,0 +1,61 @@
+name: Send to App Store Connect
+
+# Builds the real App Store version, without the SIDELOAD flag, and uploads it for TestFlight.
+# Only someone who can write to this repository can start it. The key is a GitHub secret and is never printed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    env:
+      TEAM_ID: ${{ vars.TEAM_ID }}
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      KEY_ID: ${{ vars.ASC_KEY_ID }}
+      ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the settings
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          for NAME in TEAM_ID BUNDLE_ID KEY_ID ISSUER_ID ASC_KEY; do
+            [ -n "${!NAME}" ] || { echo "::error::$NAME is missing. See 'Before the App Store' in README.md."; exit 1; }
+          done
+          case "$BUNDLE_ID" in com.example.*) echo "::error::Choose your own bundle ID"; exit 1;; esac
+          mkdir -p ~/private_keys
+          (umask 077; printf '%s' "$ASC_KEY" > ~/private_keys/AuthKey.p8)
+
+      - name: Build
+        run: |
+          xcodebuild -version
+          # Signed at export instead, so each run doesn't create another development certificate.
+          xcodebuild -project Tuckaway.xcodeproj -scheme Tuckaway -destination 'generic/platform=iOS' \
+            -archivePath /tmp/App.xcarchive CODE_SIGNING_ALLOWED=NO \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" DEVELOPMENT_TEAM="$TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$((100 + GITHUB_RUN_NUMBER))" archive > /tmp/archive.log 2>&1 \
+            || { grep -E "error:" /tmp/archive.log | sort -u; exit 1; }
+
+      - name: Sign and upload
+        run: |
+          cat > /tmp/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath /tmp/App.xcarchive -exportOptionsPlist /tmp/export.plist \
+            -exportPath /tmp/export -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/private_keys/AuthKey.p8
