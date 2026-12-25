@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       machine:
-        description: macos-26 is fast. Use macos-26-intel if none are free.
-        default: macos-26
+        description: macos-26 is faster, but often has no machine free.
+        default: macos-26-intel
 
 concurrency:
   group: test
@@ -18,20 +18,21 @@ jobs:
   # The dates, storage, export and backup checks run in the build workflow on every push.
   # Tests are split over machines, so a failure is known sooner and only its group is run again.
   test:
-    runs-on: ${{ inputs.machine || 'macos-26' }}
-    timeout-minutes: 40
+    runs-on: ${{ inputs.machine || 'macos-26-intel' }}
+    timeout-minutes: 55
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
+          - group: equipment
+            tests: testEquipment
           - group: receipts
             tests: testScanToDeadline testExport testExportNeedsPro
           - group: subscriptions
             tests: testSubscriptions testDarkPhoto
           - group: business
             tests: testBusiness testBackup
-          - group: equipment
-            tests: testEquipment
     steps:
       - uses: actions/checkout@v4
 
