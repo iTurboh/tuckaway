@@ -115,12 +115,17 @@ final class RecallStore {
         let new = work.products.filter { answers[$0] == nil }
         guard work.isOn, !recalls.isEmpty, !new.isEmpty else { return }
         let (list, stamp) = (recalls, checked)
-        let found = await Task.detached(priority: .utility) {
-            Dictionary(uniqueKeysWithValues: new.map { product in
-                (product, list.compactMap { recall in
-                    RecallMatcher.strength(name: product.name, brand: product.brand, model: product.model, recall: recall).map { (recall, $0) }
-                })
-            })
+        let found = await Task.detached(priority: .utility) { () -> [Product: [(Recall, RecallMatcher.Strength)]] in
+            var found: [Product: [(Recall, RecallMatcher.Strength)]] = [:]
+            for product in new {
+                var hits: [(Recall, RecallMatcher.Strength)] = []
+                for recall in list {
+                    let strength = RecallMatcher.strength(name: product.name, brand: product.brand, model: product.model, recall: recall)
+                    if let strength { hits.append((recall, strength)) }
+                }
+                found[product] = hits
+            }
+            return found
         }.value
         // A newer list arrived meanwhile, so these answers are out of date.
         guard stamp == checked else { return }
