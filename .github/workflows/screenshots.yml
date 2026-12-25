@@ -28,7 +28,6 @@ jobs:
           c=[(k,x) for k in sorted(d) if 'iOS-26' in k for x in d[k] if x['name'] in ('iPhone 17 Pro','iPhone 16 Pro')]
           print(c[-1][1]['udid'])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null; sleep 45
-          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || echo "Status bar left as it is"
           echo "SIM=$ID" >> "$GITHUB_ENV"
 
       - name: Take the pictures
